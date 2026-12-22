@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>How a producer sends</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>How a producer sends</h1>
+<p>A <strong>producer</strong> is a program that sends messages to a topic. Until now rpk did that for you. Now you write it in Python.</p>
+<p>This page shows what happens between your code and the broker, and how to find out that a message arrived.</p>
+<h2>produce() only fills a queue</h2>
+<pre><code class="language-python">producer.produce(&quot;demo-send&quot;, value=data)
+</code></pre>
+<p><code>produce()</code> is <strong>asynchronous</strong>. It puts the message in a queue in your program&rsquo;s memory and returns at once. The broker may not have seen it yet.</p>
+<p>A background thread takes messages from the queue and sends them to the broker in groups, called <strong>batches</strong>.</p>
+<p><img alt="A Python program calls produce() three times and puts messages into a queue in memory. A background thread carries them as one batch to the broker. A dashed arrow goes back to the program: delivery report, ok or refused." src="../../images/stage2/producer/queue_and_report.png" /></p>
+<h2>Values are bytes</h2>
+<p>Kafka carries bytes. Turn an event (a dict) into a JSON string, then into bytes:</p>
+<pre><code class="language-python">value = json.dumps(event).encode()
+</code></pre>
+<ul>
+<li><code>json.dumps(event)</code> makes a string.</li>
+<li><code>.encode()</code> makes that string bytes.</li>
+</ul>
+<p>If you pass the dict itself, you get <code>TypeError: a bytes-like object is required, not 'dict'</code>.</p>
+<h2>Without flush() you lose messages</h2>
+<p>Create a demo topic:</p>
+<pre><code class="language-bash">./rpk topic create demo-send
+</code></pre>
+<pre><code class="language-text">TOPIC      STATUS
+demo-send  OK
+</code></pre>
+<p>Save this as <code>demo_send.py</code> in the course folder:</p>
+<pre><code class="language-python">import json
+from confluent_kafka import Producer
+
+producer = Producer({&quot;bootstrap.servers&quot;: &quot;127.0.0.1:19092&quot;})
+for booking_id in (1105, 1106, 1107):
+    producer.produce(&quot;demo-send&quot;, value=json.dumps({&quot;booking_id&quot;: booking_id}).encode())
+print(&quot;done&quot;)
+</code></pre>
+<pre><code class="language-bash">uv run python demo_send.py
+</code></pre>
+<pre><code class="language-text">done
+%4|1797945604.066|TERMINATE|rdkafka#producer-1| [thrd:app]: Producer terminating with 3 messages (60 bytes) still in queue or transit: use flush() to wait for outstanding message delivery
+</code></pre>
+<p>The program ended while the messages were still in its queue. The client prints a warning, but the exit code is 0, so a script that runs this sees success. Look at the topic:</p>
+<pre><code class="language-bash">./rpk topic describe demo-send -p
+</code></pre>
+<pre><code class="language-text">PARTITION  LEADER  EPOCH  REPLICAS  LOG-START-OFFSET  HIGH-WATERMARK
+0          0       1      [0]       0                 0
+</code></pre>
+<p>A high watermark of 0 means the topic is empty.</p>
+<p>Now add one line before <code>print("done")</code>:</p>
+<pre><code class="language-python">producer.flush()
+</code></pre>
+<p><code>flush()</code> waits until the queue is empty: every message is stored, or has failed. Run the program again, then read the topic:</p>
+<pre><code class="language-bash">uv run python demo_send.py
+./rpk topic consume demo-send -o :end
+</code></pre>
+<pre><code class="language-text">done
+{
+  &quot;topic&quot;: &quot;demo-send&quot;,
+  &quot;value&quot;: &quot;{\&quot;booking_id\&quot;: 1105}&quot;,
+  &quot;timestamp&quot;: 1797945604988,
+  &quot;partition&quot;: 0,
+  &quot;offset&quot;: 0
+}
+{
+  &quot;topic&quot;: &quot;demo-send&quot;,
+  &quot;value&quot;: &quot;{\&quot;booking_id\&quot;: 1106}&quot;,
+  &quot;timestamp&quot;: 1797945604988,
+  &quot;partition&quot;: 0,
+  &quot;offset&quot;: 1
+}
+{
+  &quot;topic&quot;: &quot;demo-send&quot;,
+  &quot;value&quot;: &quot;{\&quot;booking_id\&quot;: 1107}&quot;,
+  &quot;timestamp&quot;: 1797945604988,
+  &quot;partition&quot;: 0,
+  &quot;offset&quot;: 2
+}
+</code></pre>
+<p>Call <code>flush()</code> once, after your loop. Calling it after every message works, but it waits each time, and nothing gets batched.</p>
+<h2>Delivery reports: did it arrive?</h2>
+<p><code>flush()</code> waits, but it does not tell you whether the broker said yes. For that you write a <strong>callback</strong>: a function that the producer calls for you. It runs once per message and gets two arguments:</p>
+<ul>
+<li><code>err</code> is <code>None</code> when the message is stored. Otherwise it holds the error.</li>
+<li><code>msg</code> is the message. <code>msg.partition()</code> and <code>msg.offset()</code> say where it landed. <code>msg.key()</code> and <code>msg.value()</code> give back what you sent, as bytes.</li>
+</ul>
+<p>The result of that call is the <strong>delivery report</strong>. Change <code>demo_send.py</code> to this:</p>
+<pre><code class="language-python">import json
+from confluent_kafka import Producer
+
+
+def on_delivery(err, msg):
+    if err:
+        print(f&quot;refused: {err}&quot;)
+    else:
+        print(f&quot;ok: partition {msg.partition()}, offset {msg.offset()}&quot;)
+
+
+producer = Producer({&quot;bootstrap.servers&quot;: &quot;127.0.0.1:19092&quot;})
+for booking_id in (1105, 1106, 1107):
+    producer.produce(&quot;demo-send&quot;, value=json.dumps({&quot;booking_id&quot;: booking_id}).encode(), on_delivery=on_delivery)
+    producer.poll(0)
+print(&quot;before flush&quot;)
+producer.flush()
+print(&quot;done&quot;)
+</code></pre>
+<pre><code class="language-text">before flush
+ok: partition 0, offset 3
+ok: partition 0, offset 4
+ok: partition 0, offset 5
+done
+</code></pre>
+<ul>
+<li><code>on_delivery=on_delivery</code> passes the function itself. There are no brackets: you do not call it, the producer does.</li>
+<li>The callback runs only inside <code>producer.poll()</code> or <code>producer.flush()</code>. That is why all three lines appear after <code>before flush</code>.</li>
+<li><code>producer.poll(0)</code> runs the callbacks that are ready and does not wait. Put it in the loop, so reports do not pile up in a long run.</li>
+</ul>
+<p>You can also give a message a <strong>key</strong>: <code>produce(topic, key="A", value=...)</code>. In the callback, <code>msg.key()</code> returns bytes, so <code>msg.key().decode()</code> gives you the string back. Stage 3 explains what else a key does.</p>
+<h2>When the broker refuses</h2>
+<p>A broker can refuse a message. For example, a topic has a size limit (<code>max.message.bytes</code>). A wrong topic name fails too. In <code>demo_send.py</code>, change <code>"demo-send"</code> to <code>"demo-sendd"</code> and run it:</p>
+<pre><code class="language-text">before flush
+refused: KafkaError{code=UNKNOWN_TOPIC_OR_PART,val=3,str=&quot;Broker: Unknown topic or partition&quot;}
+refused: KafkaError{code=UNKNOWN_TOPIC_OR_PART,val=3,str=&quot;Broker: Unknown topic or partition&quot;}
+refused: KafkaError{code=UNKNOWN_TOPIC_OR_PART,val=3,str=&quot;Broker: Unknown topic or partition&quot;}
+done
+</code></pre>
+<p><code>flush()</code> waited about 30 seconds before it gave up. The course broker does not create topics by itself, so the messages are gone. Without the callback, the same program prints <code>before flush</code> and <code>done</code>, exits with code 0 and says nothing.</p>
+<h2>Settings worth knowing</h2>
+<p>You add these to the dict you give to <code>Producer</code>. The defaults are those of this Python client. Other Kafka clients can differ.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>acks</code></td>
+<td><code>all</code></td>
+<td>The broker answers when the message is stored. With <code>0</code> the producer does not wait for an answer.</td>
+</tr>
+<tr>
+<td><code>linger.ms</code></td>
+<td><code>5</code></td>
+<td>How long a message waits for others, to fill a batch.</td>
+</tr>
+<tr>
+<td><code>compression.type</code></td>
+<td><code>none</code></td>
+<td>Compresses each batch. <code>lz4</code> and <code>zstd</code> are common.</td>
+</tr>
+</tbody>
+</table>
+<p>The queue has a limit too: 100,000 messages by default. When it is full, <code>produce()</code> raises <code>BufferError</code>. Call <code>producer.poll()</code> to make room, then try the same message again.</p>
+<p>Now clean up:</p>
+<pre><code class="language-bash">./rpk topic delete demo-send
+rm demo_send.py
+</code></pre>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>No <code>flush()</code> at the end.</strong> The program exits 0 and the messages are lost.</li>
+<li><strong>No delivery callback.</strong> A refused message disappears without a word.</li>
+<li><strong>Writing <code>on_delivery=on_delivery()</code>.</strong> That calls the function right away. Pass the name only.</li>
+<li><strong>Passing a dict as the value.</strong> Use <code>json.dumps(event).encode()</code>.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

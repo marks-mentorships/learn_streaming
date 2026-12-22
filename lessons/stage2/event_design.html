@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>What goes in an event</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>What goes in an event</h1>
+<p>Tuan&rsquo;s app sends the events. An reads them. Other teams will read them later, and nobody will tell Tuan. A good event can be understood without asking him.</p>
+<h2>Name facts, not commands</h2>
+<p>An event is something that already happened. Name it in the past tense.</p>
+<table>
+<thead>
+<tr>
+<th>Good: a fact</th>
+<th>Bad: a command or a vague word</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>booking_paid</code></td>
+<td><code>pay_booking</code></td>
+</tr>
+<tr>
+<td><code>booking_cancelled</code></td>
+<td><code>update</code></td>
+</tr>
+</tbody>
+</table>
+<p>A command asks somebody to do something. A fact can be read by anyone, for any purpose.</p>
+<h2>The fields every event needs</h2>
+<p><img alt="One JSON event, booking_created for booking 1105, with labels pointing at its fields: event_id to recognise repeats, event_type for what happened, booking_id for which booking, city and amount for the facts, event_time for when it happened, received_at for when the server got it." src="../../images/stage2/event_design/anatomy_of_an_event.png" /></p>
+<ul>
+<li><code>event_id</code>: unique for each event. If the same event arrives twice, the id shows it.</li>
+<li><code>event_type</code>: what happened.</li>
+<li><code>booking_id</code>: the <strong>business id</strong>, the thing the event is about.</li>
+<li>The data itself: here <code>user_id</code>, <code>listing_id</code>, <code>city</code> and <code>amount</code>.</li>
+<li><code>event_time</code>: when it happened, in UTC, written as ISO 8601 (<code>2026-03-02T09:01:08Z</code>). The <code>Z</code> means UTC.</li>
+</ul>
+<h2>Two times</h2>
+<ul>
+<li><strong><code>event_time</code></strong> comes from the source. It is when the thing happened.</li>
+<li><strong><code>received_at</code></strong> comes from the server. It is when the event got there.</li>
+</ul>
+<p>A phone without network can send an event many minutes after it happened. Keep both times. Stage 8 needs them.</p>
+<h2>Make a bad event good</h2>
+<p>Tuan&rsquo;s first draft:</p>
+<pre><code class="language-json">{&quot;type&quot;: &quot;update&quot;, &quot;id&quot;: 44, &quot;time&quot;: &quot;3pm&quot;}
+</code></pre>
+<ol>
+<li><strong>What happened?</strong> &ldquo;update&rdquo; says nothing. Use a fact: <code>"event_type": "booking_paid"</code>.</li>
+<li><strong>Which thing is 44?</strong> A user or a booking? Name it: <code>"booking_id": 1044</code>.</li>
+<li><strong>When is 3pm?</strong> Which day, which time zone? Use UTC: <code>"event_time": "2026-03-02T08:00:00Z"</code> (3pm in Hanoi, which is UTC+7).</li>
+<li><strong>Is this a repeat?</strong> Add <code>"event_id": "evt-demo-1"</code>.</li>
+<li><strong>What are the facts?</strong> Add the city and the amount.</li>
+</ol>
+<p>The result:</p>
+<pre><code class="language-json">{&quot;event_id&quot;: &quot;evt-demo-1&quot;, &quot;event_type&quot;: &quot;booking_paid&quot;, &quot;booking_id&quot;: 1044, &quot;city&quot;: &quot;Hue&quot;, &quot;amount&quot;: 800000, &quot;event_time&quot;: &quot;2026-03-02T08:00:00Z&quot;}
+</code></pre>
+<h2>The data contract</h2>
+<p>A <strong>data contract</strong> is the promise about what an event holds: which fields are required, their types and their allowed values.</p>
+<ul>
+<li>Adding an optional field is safe. Readers ignore what they do not use.</li>
+<li>Renaming or removing a field breaks readers, including ones you do not know about.</li>
+<li>So does changing a type: <code>600000</code> is a number, <code>"600000"</code> is text. Adding the text to a total fails.</li>
+</ul>
+<p>A <strong>Schema Registry</strong> is a service that stores the contract and refuses events that break it. This course does not use one. You write the checks yourself.</p>
+<h2>Check at the producer</h2>
+<p>Check an event before you send it. The mistake is made there, so it can be fixed there.</p>
+<p>One way is a function that returns a reason for a bad event, and <code>None</code> for a good one. This example checks a made-up <code>guests</code> field:</p>
+<pre><code class="language-python">def guests_problem(event):
+    if &quot;guests&quot; not in event:
+        return &quot;missing guests&quot;
+    if not isinstance(event[&quot;guests&quot;], int):
+        return f&quot;guests is not a whole number: {event['guests']!r}&quot;
+    return None
+</code></pre>
+<p>The order matters. Check that a field exists before you read it, and check its type before you compare it.</p>
+<p>Do not drop a bad event. Send it to a second topic, such as <code>bookings.rejected</code>, with the reason. Then nothing disappears silently, and somebody can fix the cause.</p>
+<h2>Headers carry the reason</h2>
+<p><strong>Headers</strong> hold data about the message, such as a reason or a trace id. The event itself stays in the value, unchanged.</p>
+<p>In Python you pass a list of <code>(name, value)</code> pairs:</p>
+<pre><code class="language-python">producer.produce(&quot;demo-headers&quot;, value=b'{&quot;booking_id&quot;: 1105}', headers=[(&quot;trace_id&quot;, &quot;abc-1&quot;), (&quot;source&quot;, &quot;app&quot;)])
+</code></pre>
+<p>A consumer gets them back from <code>msg.headers()</code> as <code>(name, bytes)</code> pairs:</p>
+<pre><code class="language-text">[('trace_id', b'abc-1'), ('source', b'app')]
+</code></pre>
+<p>To try it, create the topic and save this as <code>demo_headers.py</code> in the course folder:</p>
+<pre><code class="language-bash">./rpk topic create demo-headers
+</code></pre>
+<pre><code class="language-python">from confluent_kafka import Producer
+
+producer = Producer({&quot;bootstrap.servers&quot;: &quot;127.0.0.1:19092&quot;})
+producer.produce(&quot;demo-headers&quot;, value=b'{&quot;booking_id&quot;: 1105}', headers=[(&quot;trace_id&quot;, &quot;abc-1&quot;), (&quot;source&quot;, &quot;app&quot;)])
+producer.flush()
+</code></pre>
+<pre><code class="language-bash">uv run python demo_headers.py
+./rpk topic consume demo-headers -o start -n 1
+</code></pre>
+<pre><code class="language-text">{
+  &quot;topic&quot;: &quot;demo-headers&quot;,
+  &quot;value&quot;: &quot;{\&quot;booking_id\&quot;: 1105}&quot;,
+  &quot;headers&quot;: [
+    {
+      &quot;key&quot;: &quot;trace_id&quot;,
+      &quot;value&quot;: &quot;abc-1&quot;
+    },
+    {
+      &quot;key&quot;: &quot;source&quot;,
+      &quot;value&quot;: &quot;app&quot;
+    }
+  ],
+  &quot;timestamp&quot;: 1797945666394,
+  &quot;partition&quot;: 0,
+  &quot;offset&quot;: 0
+}
+</code></pre>
+<p>Then clean up:</p>
+<pre><code class="language-bash">./rpk topic delete demo-headers
+rm demo_headers.py
+</code></pre>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Naming an event like a command.</strong> Write <code>booking_paid</code>, not <code>pay_booking</code>.</li>
+<li><strong>Local times without a zone.</strong> Send UTC with a <code>Z</code>.</li>
+<li><strong>Comparing before checking the type.</strong> <code>"600000" &gt; 0</code> raises a <code>TypeError</code> in Python.</li>
+<li><strong>Dropping bad events.</strong> Put them in a rejected topic with the reason.</li>
+<li><strong>Writing the reason into the value.</strong> Put it in a header, so the event stays as it arrived.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

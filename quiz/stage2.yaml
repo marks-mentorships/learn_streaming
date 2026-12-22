@@ -1,0 +1,113 @@
+topic: stage2_producers
+questions:
+  - id: stage2_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Your code calls produce() and the call returns without an error. What do you know now?"
+    options:
+      a: "The message is in a queue in your program"
+      b: "The broker has stored the message and answered"
+      c: "A consumer has already read the message"
+      d: "The message is written to a file on your disk"
+    answer: a
+    explanation: |
+      produce() is asynchronous. It puts the message in a queue in memory and returns at once. A background thread sends it later.
+    related_item: producer
+
+  - id: stage2_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A script produces 50 messages in a loop and ends without calling flush(). What can happen?"
+    options:
+      a: "The broker waits for the rest and then stores them"
+      b: "Queued messages are lost, and the exit code is still 0"
+      c: "Python raises an exception and the exit code is 1"
+      d: "The client saves them and sends them when you run it again"
+    answer: b
+    explanation: |
+      What is still in the queue disappears with the program. The client prints a warning, but the exit code is 0.
+    related_item: first_producer
+
+  - id: stage2_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You pass on_delivery to produce(). When does your function run?"
+    options:
+      a: "Inside produce(), before it returns"
+      b: "On the broker, when it stores the message"
+      c: "During a later poll() or flush() call"
+      d: "Only after the program has ended"
+    answer: c
+    explanation: |
+      The producer calls the function from poll() and flush(), once per message. That is why a loop calls poll(0).
+    related_item: delivery_reports
+
+  - id: stage2_04
+    difficulty: easy
+    type: multiple_choice
+    prompt: "In a delivery callback, err is None. What does that mean for this message?"
+    options:
+      a: "The message is still waiting in the queue"
+      b: "The broker sent no answer at all"
+      c: "The message had an empty value"
+      d: "The broker has stored the message"
+    answer: d
+    explanation: |
+      No error means the message is stored. msg.partition() and msg.offset() say where.
+    related_item: delivery_reports
+
+  - id: stage2_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The topic name in produce() has a typo, and there is no delivery callback. What does the program do on the course broker?"
+    options:
+      a: "The broker creates the new topic and stores the messages"
+      b: "flush() waits, then the program ends as if all was well"
+      c: "produce() raises an error on the very first message"
+      d: "flush() never returns until you press Ctrl + C"
+    answer: b
+    explanation: |
+      The course broker does not create topics by itself. flush() waits about 30 seconds and the messages are dropped. Only a delivery report shows "Unknown topic or partition".
+    related_item: producer
+
+  - id: stage2_06
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Which event type name fits an event for a guest who has paid?"
+    options:
+      a: "pay_booking"
+      b: "update_booking"
+      c: "booking_paid"
+      d: "booking_to_be_paid"
+    answer: c
+    explanation: |
+      An event is a fact that already happened, so name it in the past tense. pay_booking is a command.
+    related_item: event_design
+
+  - id: stage2_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A guest books at 09:00 on a phone with no network. The server gets the event at 09:20. Which values are right?"
+    options:
+      a: "event_time is 09:20, received_at is 09:00"
+      b: "both are 09:00, because the booking happened then"
+      c: "both are 09:20, because the server saw it then"
+      d: "event_time is 09:00, received_at is 09:20"
+    answer: d
+    explanation: |
+      event_time is when it happened and comes from the source. received_at is when the server got it. Keep both.
+    related_item: event_design
+
+  - id: stage2_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "An event has a negative amount. What should the producer do with it?"
+    options:
+      a: "Send it to a rejected topic with the reason"
+      b: "Skip it without a trace, so the data stays clean"
+      c: "Change the amount to 0 and send it as usual"
+      d: "Send it to the main topic for others to sort out"
+    answer: a
+    explanation: |
+      A separate topic keeps bad events out of the main data, and nothing disappears silently. The reason tells the person who fixes the cause what was wrong.
+    related_item: validate_events
