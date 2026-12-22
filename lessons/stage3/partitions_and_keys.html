@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Partitions, keys and order</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Partitions, keys and order</h1>
+<p>A topic is split into <strong>partitions</strong>. Each partition is a log of its own, with its own offsets. This page is about which message goes to which partition.</p>
+<h2>Why partitions</h2>
+<p>One consumer can be too slow for a busy topic. With several partitions, several consumers can read the topic at the same time. In a consumer group, each partition goes to one consumer (Stage 5).</p>
+<h2>Where order holds</h2>
+<p>Kafka keeps order <strong>inside one partition</strong>. Messages come out in the order they went in. Between partitions there is no order.</p>
+<p>Kafka keeps the order in which messages were <strong>sent</strong>, not the order of <code>event_time</code>. A late event stays late.</p>
+<p>A producer that has to send a message again can change the order. The setting <code>"enable.idempotence": True</code> prevents that.</p>
+<h2>The key decides the partition</h2>
+<p>A message can have a <strong>key</strong>. The producer turns the key into a partition number. The same key always gives the same partition, as long as the number of partitions and the producer&rsquo;s settings stay the same.</p>
+<p>So if the key is the booking id, all events of one booking are in one partition, in the order they were sent.</p>
+<p><img alt="Six events of bookings 1006, 1005 and 1007 go into three partitions. Booking 1006 is in partition 0, 1007 in partition 1 and 1005 in partition 2, each in the order sent. A second panel shows key = city: partition 0 holds 88 messages, partition 1 none, partition 2 holds 285." src="../../images/stage3/partitions_and_keys/keys_and_partitions.png" /></p>
+<p>In Python the key is an argument of <code>produce()</code>, next to the value:</p>
+<pre><code class="language-python">producer.produce(topic, key=event[&quot;city&quot;].encode(), value=json.dumps(event).encode())
+</code></pre>
+<ul>
+<li>A key is <strong>bytes</strong>, like a value.</li>
+<li><code>.encode()</code> turns text into bytes. A number has no <code>.encode()</code>, so turn it into text with <code>str()</code> first.</li>
+</ul>
+<h2>No key</h2>
+<p>Without a key, this client picks a random partition and keeps using it for a few milliseconds. This is called <strong>sticky</strong> partitioning: messages travel in fuller batches. Which partition gets what differs from run to run. Do not rely on any pattern.</p>
+<h2>Worked example: city as the key</h2>
+<p>Make a demo topic with 4 partitions:</p>
+<pre><code class="language-bash">./rpk topic create demo-city-key -p 4
+</code></pre>
+<p>Send ten events with the city as the key. This runs a short Python program straight from the terminal, in the course folder with the venv active:</p>
+<pre><code class="language-bash">python - &lt;&lt;'EOF'
+import json
+
+from confluent_kafka import Producer
+
+from lab import BOOTSTRAP, booking_events
+
+producer = Producer({&quot;bootstrap.servers&quot;: BOOTSTRAP})
+for event in booking_events(duplicates=False)[6:16]:
+    producer.produce(&quot;demo-city-key&quot;, key=event[&quot;city&quot;].encode(), value=json.dumps(event).encode())
+producer.flush()
+EOF
+</code></pre>
+<p>Print the partition and key of each message:</p>
+<pre><code class="language-bash">./rpk topic consume demo-city-key -o :end -f '%p %k\n'
+</code></pre>
+<pre><code>0 Hoi An
+0 Hoi An
+1 Hanoi
+1 Hanoi
+1 Hanoi
+1 Hanoi
+1 Hanoi
+1 Hanoi
+1 Hanoi
+2 Hue
+</code></pre>
+<ul>
+<li><code>-f</code> sets what is printed: <code>%p</code> is the partition, <code>%k</code> the key, <code>\n</code> ends the line.</li>
+<li><code>-o :end</code> stops at the end of the topic.</li>
+<li>The order between partitions can differ on your screen.</li>
+</ul>
+<p>Every Hanoi message is in partition 1. These partition numbers come from the Python client. <code>rpk</code> turns a key into a partition in another way, so sending the same cities with <code>rpk</code> can give other numbers. The next lesson explains why.</p>
+<h2>A hot partition</h2>
+<p>Delete the topic, make it again, and send all 373 events with the city as the key:</p>
+<pre><code class="language-bash">./rpk topic delete demo-city-key
+./rpk topic create demo-city-key -p 4
+python - &lt;&lt;'EOF'
+import json
+
+from confluent_kafka import Producer
+
+from lab import BOOTSTRAP, booking_events
+
+producer = Producer({&quot;bootstrap.servers&quot;: BOOTSTRAP})
+for event in booking_events(duplicates=False):
+    producer.produce(&quot;demo-city-key&quot;, key=event[&quot;city&quot;].encode(), value=json.dumps(event).encode())
+producer.flush()
+EOF
+./rpk topic describe demo-city-key -p
+</code></pre>
+<p>The last command prints one line per partition:</p>
+<pre><code>PARTITION  LEADER  EPOCH  REPLICAS  LOG-START-OFFSET  HIGH-WATERMARK
+0          0       1      [0]       0                 102
+1          0       1      [0]       0                 243
+2          0       1      [0]       0                 28
+3          0       1      [0]       0                 0
+</code></pre>
+<p><code>HIGH-WATERMARK</code> is the offset the next message will get. In a new topic it is also the number of messages in the partition.</p>
+<p>Partition 1 has 243 of 373 messages, which is 65%. Partition 3 has nothing. This is a <strong>hot partition</strong>: one consumer does most of the work and the others wait.</p>
+<p>More partitions do not fix it. One key always goes to one partition, so all Hanoi events stay together whatever the number. The problem is the key: there are only 4 cities, and most events are in one.</p>
+<h2>How to choose a key</h2>
+<ol>
+<li>Which events must stay in order together? The id they share is the candidate.</li>
+<li>Check that it has many different values, and that no value is far more common than the rest.</li>
+</ol>
+<p><code>city</code> and <code>event_type</code> have only a few values. They are poor keys.</p>
+<p>Delete the demo topic:</p>
+<pre><code class="language-bash">./rpk topic delete demo-city-key
+</code></pre>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Expecting order across the whole topic.</strong> It holds only inside one partition.</li>
+<li><strong>A number as the key.</strong> <code>produce()</code> needs bytes or text, so convert the number first.</li>
+<li><strong>A key with few values.</strong> One partition fills up.</li>
+<li><strong>A different key for each event.</strong> It spreads well, but the events of one thing no longer stay together.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

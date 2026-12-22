@@ -1,0 +1,113 @@
+topic: stage3_partitions
+questions:
+  - id: stage3_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A topic has 3 partitions. You send message A to partition 0, then message B to partition 2. What does Kafka promise about the order a consumer gets them in?"
+    options:
+      a: "Nothing: the partitions differ"
+      b: "A comes first, because it was sent first"
+      c: "The one with the older event_time comes first"
+      d: "They arrive sorted by their keys"
+    answer: a
+    explanation: |
+      Order holds only inside one partition. Between partitions a consumer can get B before A.
+    related_item: partitions_and_keys
+
+  - id: stage3_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You must read the created, paid and cancelled events of one booking in the order they were sent. What do you use as the key?"
+    options:
+      a: "event_type"
+      b: "booking_id"
+      c: "event_id"
+      d: "No key at all"
+    answer: b
+    explanation: |
+      All events of a booking share booking_id, so they go to one partition. event_id differs for every event, and event_type splits a booking's events apart.
+    related_item: keyed_producer
+
+  - id: stage3_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A topic with 4 partitions is keyed by city. 243 of its 373 events are in Hanoi. What do you see?"
+    options:
+      a: "Each partition gets about a quarter of the events"
+      b: "Hanoi events are spread over several partitions in turn"
+      c: "One partition holds at least 243 events"
+      d: "The producer refuses keys that repeat too often"
+    answer: c
+    explanation: |
+      The same key always goes to the same partition. A key with few, uneven values makes a hot partition.
+    related_item: hot_key
+
+  - id: stage3_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Your city-keyed topic has one hot partition. A teammate suggests going from 4 partitions to 12. Why does that not fix it?"
+    options:
+      a: "A topic cannot have more than 4 partitions"
+      b: "The new partitions stay closed until the broker restarts"
+      c: "Only new consumers can read from new partitions"
+      d: "All events of one city still go to a single partition"
+    answer: d
+    explanation: |
+      The partition comes from hash(key) % count. One key value gives one partition, however many there are. Choose a key with many values.
+    related_item: hot_key
+
+  - id: stage3_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A Java service and your Python producer send key 1006 to topics with 6 partitions each. The messages land in different partitions. Why?"
+    options:
+      a: "Their default partitioners use different hashes"
+      b: "Java sends keys as numbers and the broker sorts those apart"
+      c: "The broker gives each programming language its own partitions"
+      d: "Python ignores the key unless the topic is compacted"
+    answer: a
+    explanation: |
+      Java uses murmur2. confluent-kafka uses CRC32 unless you set partitioner to murmur2_random.
+    related_item: same_partitioner
+
+  - id: stage3_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You want to join a bookings topic and a reviews topic partition by partition. What must be true?"
+    options:
+      a: "Both topics have the same retention and cleanup policy"
+      b: "Same keys, same partition count and same hash"
+      c: "Both topics are written by one producer program"
+      d: "Both topics hold the same number of messages"
+    answer: b
+    explanation: |
+      This is co-partitioning. If any of the three differs, a key can be in partition 2 of one topic and in another partition of the other.
+    related_item: same_partitioner
+
+  - id: stage3_07
+    difficulty: hard
+    type: multiple_choice
+    prompt: "A keyed topic grows from 3 to 6 partitions. What happens to the messages of one key?"
+    options:
+      a: "The broker moves the old ones next to the new ones"
+      b: "New ones always stay in the old partition"
+      c: "Old ones stay put; new ones may go elsewhere"
+      d: "Old ones are deleted and must be sent again"
+    answer: c
+    explanation: |
+      The count in hash(key) % count changed. Stored messages are not moved, so a key can now be in two partitions and lose its order across the change.
+    related_item: more_partitions
+
+  - id: stage3_08
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A topic has 6 partitions and you want 3. What can you do?"
+    options:
+      a: "Run add-partitions with a negative number"
+      b: "Wait for retention to empty three of them"
+      c: "Set the partition count with alter-config"
+      d: "Make a new topic with 3, then copy"
+    answer: d
+    explanation: |
+      The partition count can go up and never down. The way to get fewer is a new topic.
+    related_item: more_partitions
