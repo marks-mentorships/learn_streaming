@@ -1,0 +1,113 @@
+topic: stage4
+questions:
+  - id: stage4_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Your consumer calls `poll(1.0)` and gets `None`. What should the loop do?"
+    options:
+      a: "Call poll again"
+      b: "Raise an error, because the broker is down"
+      c: "Stop, because the topic has been read to the end"
+      d: "Create the consumer again and subscribe"
+    answer: a
+    explanation: |
+      None only means that nothing came within the second. It happens while the consumer is joining the group and whenever there is nothing new.
+    related_item: poll_loop
+
+  - id: stage4_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "`poll()` returned something. In which order do you check it?"
+    options:
+      a: "Decode the value, then check for None, then check the error"
+      b: "Check for None, then the error, then decode the value"
+      c: "Check the error, then decode the value, then check for None"
+      d: "Check for None, then decode the value, then check the error"
+    answer: b
+    explanation: |
+      None has no methods, so it comes first. A message with an error holds no data of yours, so check the error before you read the value.
+    related_item: first_consumer
+
+  - id: stage4_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A new consumer group has `auto.offset.reset` set to `largest`. The topic already holds 100 messages. What does the consumer receive?"
+    options:
+      a: "All 100 messages, oldest first"
+      b: "Only the newest one of the 100"
+      c: "Only messages sent after it starts"
+      d: "An error, because it has no saved place"
+    answer: c
+    explanation: |
+      The setting is used when the group has no saved place. `largest` starts at the end of each partition, and `earliest` starts at the oldest message.
+    related_item: first_consumer
+
+  - id: stage4_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A topic has 4 partitions and `enable.partition.eof` is True. Your script stops at the first `_PARTITION_EOF` notice. What is wrong?"
+    options:
+      a: "The notice means the read failed, so it must be raised"
+      b: "The notice is sent only when the topic is deleted"
+      c: "Nothing, because one notice covers the whole topic"
+      d: "The other 3 partitions may still have messages"
+    answer: d
+    explanation: |
+      You get one end notice for each partition. Remember which partitions have ended and stop when you have them all.
+    related_item: read_to_end
+
+  - id: stage4_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "One message is not valid JSON. Your loop calls `json.loads` with no `try`. The service restarts itself after every crash. What happens?"
+    options:
+      a: "It meets the same message again and keeps crashing"
+      b: "The broker removes the message after the first crash"
+      c: "The consumer skips the message after the restart"
+      d: "The message moves to a dead letter queue by itself"
+    answer: a
+    explanation: |
+      The broker does not know what JSON is and does not remove or move messages for you. A consumer that goes on from its saved place reaches the same poison message.
+    related_item: poison_message
+
+  - id: stage4_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You send a message you cannot decode to a dead letter queue. What should you store there?"
+    options:
+      a: "Only a count of how many messages failed"
+      b: "The original bytes and the reason it failed"
+      c: "The text after removing the characters that broke it"
+      d: "Only the reason, because the data is unusable"
+    answer: b
+    explanation: |
+      With the untouched bytes, somebody can find the cause and send the message again. The reason, in a header, says what went wrong.
+    related_item: poison_message
+
+  - id: stage4_07
+    difficulty: easy
+    type: multiple_choice
+    prompt: "An error log names partition 2, offset 500. You want to read exactly that message. What do you use?"
+    options:
+      a: "subscribe() with a new group"
+      b: "subscribe() with auto.offset.reset earliest"
+      c: "assign() with a TopicPartition"
+      d: "close() and then poll() again"
+    answer: c
+    explanation: |
+      With assign() you name the partition and the offset. With subscribe() the group decides which partitions you get.
+    related_item: seek_replay
+
+  - id: stage4_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You call `offsets_for_times()` with 10:00 for 3 partitions. What do you get back?"
+    options:
+      a: "One offset that is used for all 3 partitions"
+      b: "All the messages sent at 10:00 or later"
+      c: "The number of messages before 10:00"
+      d: "An offset for each partition"
+    answer: d
+    explanation: |
+      For each partition it returns the first offset with a timestamp at or after that time, or -1 when there is none. Pass the list to assign() to read from there.
+    related_item: start_from_time

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The poll loop</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>The poll loop</h1>
+<p>A <strong>consumer</strong> is a program that reads messages from a topic. Almost every consumer is one loop: ask for a message, handle what comes back, ask again.</p>
+<p><img alt="The poll loop. poll() leads to three results. None goes straight back to poll. A message with an error is checked and raised. A real message is decoded and worked on, then the loop goes back to poll. A message that cannot be decoded leaves to a dead letter queue." src="../../images/stage4/poll_loop/poll_loop.png" /></p>
+<h2>The config</h2>
+<pre><code class="language-python">consumer = Consumer({
+    &quot;bootstrap.servers&quot;: BOOTSTRAP,
+    &quot;group.id&quot;: &quot;demo-reader&quot;,
+    &quot;auto.offset.reset&quot;: &quot;earliest&quot;,
+    &quot;session.timeout.ms&quot;: 6000,
+})
+</code></pre>
+<ul>
+<li><code>bootstrap.servers</code> is the address of the broker.</li>
+<li><code>group.id</code> is the name of the <strong>consumer group</strong> this program belongs to. The broker saves the group&rsquo;s place in the topic under this name. It is required: without it you get <code>ValueError: Failed to create consumer: group.id must be set</code>.</li>
+<li><code>auto.offset.reset</code> says where to start when the group has no saved place. This client&rsquo;s default is <code>largest</code>: start at the end and see only new messages. Set <code>earliest</code> to read what is already there.</li>
+<li><code>session.timeout.ms</code> is explained under &ldquo;Always close&rdquo;.</li>
+</ul>
+<p>Stage 5 is all about groups. For now, one program is one group.</p>
+<h2>subscribe and poll</h2>
+<pre><code class="language-python">consumer.subscribe([&quot;demo-payments&quot;])
+</code></pre>
+<p><code>subscribe()</code> takes a list of topics. It only records what you want. The consumer joins the group inside <code>poll()</code>, so the first calls often return nothing.</p>
+<p><code>consumer.poll(1.0)</code> waits up to 1 second and returns one of three things. Check them in this order:</p>
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Meaning</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>None</code></td>
+<td>Nothing came in time.</td>
+<td>Go round again.</td>
+</tr>
+<tr>
+<td>a message where <code>msg.error()</code> is set</td>
+<td>Something went wrong, or a notice from the client.</td>
+<td>Look at it first. Usually raise it.</td>
+</tr>
+<tr>
+<td>any other message</td>
+<td>A real message.</td>
+<td>Decode it and work on it.</td>
+</tr>
+</tbody>
+</table>
+<p>Never call <code>value()</code> before you check <code>error()</code>. On an error message, <code>value()</code> holds the text of the error, not your data.</p>
+<p><code>value()</code> returns <strong>bytes</strong>, the same bytes the producer sent. Decoding is your job: <code>.decode()</code> for text, <code>json.loads()</code> for JSON.</p>
+<h2>A worked example</h2>
+<p>Make a demo topic with 12 messages:</p>
+<pre><code class="language-bash">./rpk topic create demo-payments
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo &quot;payment $i&quot;; done | ./rpk topic produce demo-payments
+</code></pre>
+<p>Save this as <code>demo_poll.py</code> in the course folder:</p>
+<pre><code class="language-python">from confluent_kafka import Consumer, KafkaException
+
+from lab import BOOTSTRAP
+
+consumer = Consumer({
+    &quot;bootstrap.servers&quot;: BOOTSTRAP,
+    &quot;group.id&quot;: &quot;demo-reader&quot;,
+    &quot;auto.offset.reset&quot;: &quot;earliest&quot;,
+    &quot;session.timeout.ms&quot;: 6000,
+})
+consumer.subscribe([&quot;demo-payments&quot;])
+
+seen = 0
+while seen &lt; 5:
+    msg = consumer.poll(0.1)
+    if msg is None:
+        print(&quot;nothing yet&quot;)
+        continue
+    if msg.error():
+        raise KafkaException(msg.error())
+    print(msg.partition(), msg.offset(), msg.value().decode())
+    seen += 1
+
+consumer.close()
+</code></pre>
+<p>Run it with <code>python demo_poll.py</code>:</p>
+<pre><code class="language-text">nothing yet
+0 0 payment 1
+0 1 payment 2
+0 2 payment 3
+0 3 payment 4
+0 4 payment 5
+</code></pre>
+<p>The columns are partition, offset and value. The number of <code>nothing yet</code> lines changes from run to run.</p>
+<p>This loop stops after 5 messages. A real service has <code>while True:</code> in that place and runs until somebody stops it.</p>
+<p>Now run it again:</p>
+<pre><code class="language-text">0 5 payment 6
+0 6 payment 7
+0 7 payment 8
+0 8 payment 9
+0 9 payment 10
+</code></pre>
+<p>It did not start over. <code>close()</code> saved the group&rsquo;s place, and the next run went on from there. Only 2 messages are left, so a third run would print them and then <code>nothing yet</code> until you press Ctrl + C. Stage 5 explains the saved place. In the exercises, <code>python -m lab run</code> resets it for you.</p>
+<h2>Always close</h2>
+<p><code>consumer.close()</code> tells the group that you are leaving. A program that dies without it stays a member until <code>session.timeout.ms</code> has passed. The default is 45000, which is 45 seconds. The course sets 6000, so a crash costs you 6 seconds.</p>
+<h2>Reading to the end</h2>
+<p>A topic has no end: new messages can always arrive. A script that should stop can ask to be told when it has caught up:</p>
+<pre><code class="language-python">&quot;enable.partition.eof&quot;: True,
+</code></pre>
+<p>With this in the config, <code>poll()</code> also returns a special message when a partition has nothing more to read. It has <code>error()</code> set, and <code>msg.error().code()</code> equals <code>KafkaError._PARTITION_EOF</code> (EOF means &ldquo;end of file&rdquo;). <code>msg.partition()</code> says which partition ended.</p>
+<p>After the 12 messages of <code>demo-payments</code>, printing that message&rsquo;s <code>msg.partition()</code> and <code>msg.error()</code> shows:</p>
+<pre><code class="language-text">0 KafkaError{code=_PARTITION_EOF,val=-191,str=&quot;Fetch from broker 0 reached end of partition at offset 12 (HighwaterMark 12)&quot;}
+</code></pre>
+<p>It is not a failure. You get <strong>one end notice per partition</strong>. A topic with 1 partition gives one. A topic with 4 partitions gives four, at different moments, so having one of them does not mean the other partitions are done.</p>
+<p>Because it arrives as an error, your error check must compare the code before it raises:</p>
+<pre><code class="language-python">from confluent_kafka import KafkaError
+
+if msg.error().code() == KafkaError._PARTITION_EOF:
+    ...  # not a problem: note it, and decide if you are done
+</code></pre>
+<h2>The message that breaks everything</h2>
+<p>Sooner or later a message arrives that your code cannot read: plain text where you expect JSON, or half a document. <code>json.loads</code> raises <code>ValueError</code> for it:</p>
+<pre><code class="language-python">try:
+    json.loads(b&quot;payment 1&quot;)
+except ValueError as e:
+    print(e)
+</code></pre>
+<pre><code class="language-text">Expecting value: line 1 column 1 (char 0)
+</code></pre>
+<p>Without a <code>try</code>, the program stops. When it restarts, it reads from its saved place, meets the same message and stops again. This is a <strong>poison message</strong>.</p>
+<p>One bad message must not stop the stream. Put it aside in a <strong>dead letter queue</strong> (DLQ): a second topic for messages you could not handle. Then go on. Store two things:</p>
+<ul>
+<li>the <strong>original bytes</strong>, untouched, so someone can inspect them or send them again,</li>
+<li>the <strong>reason</strong>, in a header.</li>
+</ul>
+<p>A producer takes headers as a list of name and value pairs:</p>
+<pre><code class="language-python">producer.produce(&quot;demo-payments.dlq&quot;, value=b&quot;payment 1&quot;, headers=[(&quot;error&quot;, &quot;not JSON&quot;)])
+producer.flush()
+</code></pre>
+<p>After <code>./rpk topic create demo-payments.dlq</code> and a run with those two lines, <code>./rpk topic consume demo-payments.dlq -n 1</code> shows:</p>
+<pre><code class="language-text">{
+  &quot;topic&quot;: &quot;demo-payments.dlq&quot;,
+  &quot;value&quot;: &quot;payment 1&quot;,
+  &quot;headers&quot;: [
+    {
+      &quot;key&quot;: &quot;error&quot;,
+      &quot;value&quot;: &quot;not JSON&quot;
+    }
+  ],
+  &quot;timestamp&quot;: 1797945873529,
+  &quot;partition&quot;: 0,
+  &quot;offset&quot;: 0
+}
+</code></pre>
+<p>Somebody has to look at the DLQ. A queue that nobody reads only hides lost data.</p>
+<p>Delete the demo topics and the file:</p>
+<pre><code class="language-bash">./rpk topic delete demo-payments
+./rpk topic delete demo-payments.dlq
+rm demo_poll.py
+</code></pre>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Calling <code>value()</code> before checking <code>error()</code>.</strong> You decode an error text as if it were data.</li>
+<li><strong>No <code>group.id</code>.</strong> The consumer cannot be created.</li>
+<li><strong>No <code>auto.offset.reset</code>, and then seeing nothing.</strong> A new group starts at the end.</li>
+<li><strong>A second run that reads nothing.</strong> The group saved its place.</li>
+<li><strong>Raising the end-of-partition notice as an error.</strong> Check its code first.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Read from any place or time</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Read from any place or time</h1>
+<p>Sometimes you do not want to go on where you stopped. You want one exact message, or everything since an incident began.</p>
+<h2>subscribe or assign</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>subscribe()</code></th>
+<th><code>assign()</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>You name</td>
+<td>topics</td>
+<td>partitions, and where to start in each</td>
+</tr>
+<tr>
+<td>Who picks the partitions</td>
+<td>the group</td>
+<td>you</td>
+</tr>
+<tr>
+<td>Use it for</td>
+<td>a service that runs all the time</td>
+<td>looking at or replaying a known range</td>
+</tr>
+</tbody>
+</table>
+<p>Use one of them in a consumer, not both.</p>
+<h2>An address: TopicPartition</h2>
+<p><code>TopicPartition(topic, partition, offset)</code> names a place in a topic:</p>
+<pre><code class="language-python">from confluent_kafka import OFFSET_BEGINNING, OFFSET_END, TopicPartition
+
+consumer.assign([TopicPartition(&quot;demo-orders&quot;, 2, 100)])             # partition 2, from offset 100
+consumer.assign([TopicPartition(&quot;demo-orders&quot;, 0, OFFSET_BEGINNING)])  # from the oldest message
+consumer.assign([TopicPartition(&quot;demo-orders&quot;, 0, OFFSET_END)])        # only new messages
+</code></pre>
+<p><code>assign()</code> takes a list, so one call can name several partitions. Each call replaces the list of the call before. The config still needs a <code>group.id</code>. <code>auto.offset.reset</code> does not choose your start when you name an offset yourself.</p>
+<p>rpk can do the same. <code>-p</code> picks the partition and <code>-o</code> the offset. The examples on this page use the topic <code>start-from-time</code>, which holds 373 booking events in 3 partitions. Fill it first:</p>
+<pre><code class="language-bash">python -m lab reset start_from_time
+</code></pre>
+<p>Then read two messages from partition 2:</p>
+<pre><code class="language-bash">./rpk topic consume start-from-time -p 2 -o 100 -n 2 -f '%p %o %v\n'
+</code></pre>
+<pre><code class="language-text">2 100 {&quot;event_id&quot;: &quot;evt-0306&quot;, &quot;event_type&quot;: &quot;booking_created&quot;, &quot;booking_id&quot;: 1182, &quot;user_id&quot;: 71, &quot;listing_id&quot;: 31, &quot;city&quot;: &quot;Hanoi&quot;, &quot;amount&quot;: 1200000, &quot;event_time&quot;: &quot;2026-03-02T10:42:41Z&quot;, &quot;received_at&quot;: &quot;2026-03-02T10:44:01Z&quot;}
+2 101 {&quot;event_id&quot;: &quot;evt-0310&quot;, &quot;event_type&quot;: &quot;booking_paid&quot;, &quot;booking_id&quot;: 1157, &quot;user_id&quot;: 49, &quot;listing_id&quot;: 33, &quot;city&quot;: &quot;Da Nang&quot;, &quot;amount&quot;: 3200000, &quot;event_time&quot;: &quot;2026-03-02T10:44:35Z&quot;, &quot;received_at&quot;: &quot;2026-03-02T10:44:36Z&quot;}
+</code></pre>
+<h2>The message timestamp</h2>
+<p>Every Kafka message has a <strong>timestamp</strong>: milliseconds since 1 January 1970 UTC. The producer sets it when it sends, unless it passes its own, or the topic is set to <code>LogAppendTime</code> (then the broker sets it).</p>
+<p>It is not the <code>event_time</code> inside your JSON. The broker never reads your JSON. In this topic the lab set each timestamp to the event&rsquo;s <code>received_at</code>.</p>
+<h2>Find an offset by time</h2>
+<p><code>offsets_for_times()</code> answers one question per partition: what is the first offset with a timestamp at or after this moment?</p>
+<p>You ask with <code>TopicPartition</code> objects, and you put the <strong>timestamp in milliseconds where the offset goes</strong>. The answer is a list of <code>TopicPartition</code> objects with real offsets.</p>
+<p><img alt="Three partitions of start-from-time drawn as rows of offset boxes. A dashed line marked 11:00 UTC crosses all three. The first offset after the line is 118 in partition 0, 117 in partition 1 and 117 in partition 2." src="../../images/stage4/offsets_and_time/eleven_oclock.png" /></p>
+<h2>A worked example</h2>
+<p>Where does 11:00 UTC start in each partition? And 12:00, after the last message? Save this as <code>demo_time.py</code> in the course folder:</p>
+<pre><code class="language-python">from datetime import datetime, timezone
+
+from confluent_kafka import Consumer, TopicPartition
+
+from lab import BOOTSTRAP
+
+consumer = Consumer({&quot;bootstrap.servers&quot;: BOOTSTRAP, &quot;group.id&quot;: &quot;demo-by-time&quot;, &quot;enable.auto.commit&quot;: False})
+
+for hour in (11, 12):
+    moment = datetime(2026, 3, 2, hour, 0, tzinfo=timezone.utc)
+    ms = int(moment.timestamp() * 1000)
+    asked = [TopicPartition(&quot;start-from-time&quot;, p, ms) for p in range(3)]
+    found = consumer.offsets_for_times(asked)
+    print(hour, ms, [tp.offset for tp in found])
+
+consumer.close()
+</code></pre>
+<p><code>enable.auto.commit: False</code> means: do not save a place for this group. Run it with <code>python demo_time.py</code>:</p>
+<pre><code class="language-text">11 1772449200000 [118, 117, 117]
+12 1772452800000 [-1, -1, -1]
+</code></pre>
+<ul>
+<li>At 11:00 the first message is at offset 118 in partition 0, and at offset 117 in the others. One moment is a different place in each partition.</li>
+<li>At 12:00 there is no such message, so each offset is <code>-1</code>. That is the value of <code>OFFSET_END</code>: assigning it gives you only new messages.</li>
+</ul>
+<p>Always give the time a time zone (<code>tzinfo=timezone.utc</code>). Without it, Python uses the clock of your computer.</p>
+<p>To read from there, pass the answer to <code>assign()</code> and poll. <code>msg.timestamp()</code> returns two values: the kind of timestamp, and the milliseconds.</p>
+<p>rpk takes a time directly, with <code>@</code> and the milliseconds:</p>
+<pre><code class="language-bash">./rpk topic consume start-from-time -p 0 -o @1772449200000 -n 1 -f '%p %o %d %v\n'
+</code></pre>
+<pre><code class="language-text">0 118 1772449252000 {&quot;event_id&quot;: &quot;evt-0357&quot;, &quot;event_type&quot;: &quot;booking_paid&quot;, &quot;booking_id&quot;: 1164, &quot;user_id&quot;: 25, &quot;listing_id&quot;: 18, &quot;city&quot;: &quot;Hanoi&quot;, &quot;amount&quot;: 1800000, &quot;event_time&quot;: &quot;2026-03-02T11:00:52Z&quot;, &quot;received_at&quot;: &quot;2026-03-02T11:00:52Z&quot;}
+</code></pre>
+<p><code>%d</code> is the message timestamp.</p>
+<p>Delete the file:</p>
+<pre><code class="language-bash">rm demo_time.py
+</code></pre>
+<h2>When to use it</h2>
+<ul>
+<li>Looking at the one message an error log points to.</li>
+<li>Reading again everything since an incident started.</li>
+<li>Running two versions of a job over the same messages and comparing the results.</li>
+</ul>
+<h2>Old timestamps and retention</h2>
+<p>A topic with a time limit deletes old messages by their timestamp. If you send messages stamped with March 2026 to such a topic, they can be removed soon after. The lab creates its topics with <code>retention.ms=-1</code> (keep forever) for this reason.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Putting arguments in the wrong order.</strong> It is topic, partition, then offset.</li>
+<li><strong>Using <code>subscribe()</code> when you need an exact place.</strong> Use <code>assign()</code>.</li>
+<li><strong>Giving seconds instead of milliseconds</strong> to <code>offsets_for_times()</code>. Multiply by 1000.</li>
+<li><strong>Expecting the timestamp to be the event time.</strong> It is what the producer put on the message.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>
