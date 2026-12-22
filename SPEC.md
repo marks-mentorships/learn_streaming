@@ -164,9 +164,10 @@ Each exercise below shows the scaffold (with the task as the learner reads it) a
 **Sections:**
 
 - Redpanda is one program that speaks the Kafka protocol. Everything here works the same with Apache Kafka, except the rpk tool. No Java, no ZooKeeper, one container.
-- `docker compose up -d --wait` starts it, and returns when the broker is healthy. `docker compose stop` stops it and keeps the data. `docker compose down -v` deletes the container and its data. The first start downloads about 134 MB (579 MB on disk).
+- `docker compose up -d --wait` starts it, and returns when the broker is healthy. `docker compose stop` stops it and keeps the data. `docker compose down -v` deletes the container and its data. The first start downloads about 134 MB (578 MB on disk).
 - Two addresses: programs on your computer use 127.0.0.1:19092, programs inside the container use redpanda:9092. A Kafka client connects to the first address, and the broker then tells it which address to use. A wrong advertised address is the classic "it connects, then hangs" problem.
 - `./rpk` runs rpk inside the container. Show `./rpk cluster info` and `./rpk topic list`.
+- A first look at topics, because the next exercise needs it: a topic is a named list of messages. Create demo-hello, send it two lines with `printf "one\ntwo\n" | ./rpk topic produce demo-hello`, read them with `./rpk topic consume demo-hello -n 2`, then delete it with `./rpk topic delete demo-hello`.
 - The lab: `python -m lab reset <exercise>` (fresh topics and data), `run` (reset, then run your file), `again` (run without a reset). Pressing v always starts with a reset, so nothing you try by hand can break a check.
 - Not running? `v` says: Redpanda is not answering on 127.0.0.1:19092. Start it: docker compose up -d --wait.
 
