@@ -10,7 +10,8 @@ text('event time', 240, 90, 40, 'start');
 text('order of arrival', 1800, 1110, 40, 'end');
 [0, 5, 10, 15, 20].forEach(m => { line(206, Y(m), 234, Y(m)); text('09:' + String(m).padStart(2, '0'), 190, Y(m) + 14, 40, 'end'); });
 line(240, Y(15), 1750, Y(15), { strokeWidth: 2.2, stroke: GREY, strokeLineDash: [14, 12] });
-text('end of window 09:00', 260, Y(15) + 48, 36, 'start', GREY);
+text('end of', 260, Y(15) + 48, 36, 'start', GREY);
+text('window 09:00', 260, Y(15) + 92, 36, 'start', GREY);
 // watermark staircase, allowed lateness 0
 const wm = [1, 16, 16, 20, 20];
 wm.forEach((m, i) => {

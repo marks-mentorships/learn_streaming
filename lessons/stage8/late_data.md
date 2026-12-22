@@ -27,7 +27,7 @@ An event is **late** when its window has already closed. Being older than the wa
 
 ![A chart with event time going up and order of arrival going right. A staircase shows the watermark. The event 09:14 is below the staircase after window 09:00 closed, so it is circled as late. The event 09:17 is also below the staircase, but its window is still open, so it is counted.](../../images/stage8/late_data/watermark_staircase.png)
 
-The picture adds a fifth event, 09:17, after the four in the tables below.
+The picture uses 0 minutes of allowed lateness. It adds a fifth event, 09:17, after the four in the tables below.
 
 ## Four events, step by step
 
