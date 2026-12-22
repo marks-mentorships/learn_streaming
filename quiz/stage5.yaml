@@ -1,0 +1,113 @@
+topic: stage5
+questions:
+  - id: stage5_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A topic has 4 partitions. You start two copies of the revenue job with the same group.id. What does each copy get?"
+    options:
+      a: "Every message of all 4 partitions"
+      b: "Messages from 2 of the partitions"
+      c: "Every second message of each partition"
+      d: "Nothing until the other copy stops"
+    answer: b
+    explanation: |
+      Members of one group share the partitions, and each partition has one member at a time. Two members on 4 partitions get 2 each.
+    related_item: two_consumers
+
+  - id: stage5_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "The alerts job and the revenue job read one topic with two different group.id values. Who gets a cancellation event?"
+    options:
+      a: "Only the job that polls first"
+      b: "Only the group that started first"
+      c: "Each job gets it"
+      d: "One of them, chosen by the partition"
+    answer: c
+    explanation: |
+      Each group gets every message and keeps its own committed offsets. Reading by one group takes nothing away from another.
+    related_item: consumer_groups
+
+  - id: stage5_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A topic has 2 partitions. A third consumer joins a group that already has 2 busy members. What happens?"
+    options:
+      a: "One of the three gets no partition and waits"
+      b: "The topic gets a third partition"
+      c: "The broker refuses to let it join"
+      d: "Two members read one partition together, taking turns"
+    answer: a
+    explanation: |
+      A partition goes to exactly one member, so a group cannot have more busy members than partitions. The extra member waits until another one leaves.
+    related_item: consumer_groups
+
+  - id: stage5_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Your consumer has handled offsets 0 to 49 of a partition and commits. What is the committed offset?"
+    options:
+      a: "49, the last message handled"
+      b: "51"
+      c: "0, until the consumer closes"
+      d: "50, the next one"
+    answer: d
+    explanation: |
+      The committed offset is the next message to read: the last handled offset plus 1.
+    related_item: manual_commit
+
+  - id: stage5_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Automatic commit is on. poll() handed out 100 messages, the program saved 30, the bookmark was committed, then it crashed. What happens on restart?"
+    options:
+      a: "70 messages are never saved"
+      b: "It starts at message 31, so nothing is lost"
+      c: "It starts at message 1 and saves all 100 again"
+      d: "It stops with an error until you delete the group"
+    answer: a
+    explanation: |
+      Automatic commit saves what was handed out, not what you finished. To avoid this, turn it off and commit after the work.
+    related_item: manual_commit
+
+  - id: stage5_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A partition has high watermark 93. The group's committed offset there is 60. What is the lag?"
+    options:
+      a: "60"
+      b: "93"
+      c: "33"
+      d: "153"
+    answer: c
+    explanation: |
+      Lag is the high watermark minus the committed offset: 93 - 60 = 33.
+    related_item: measure_lag
+
+  - id: stage5_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The lag of the revenue group has grown steadily for an hour. What does this most likely mean?"
+    options:
+      a: "The broker deletes messages faster than usual"
+      b: "The consumer is too slow or stuck"
+      c: "The group has more members than the topic has partitions"
+      d: "Nothing, because lag always grows while a consumer works"
+    answer: b
+    explanation: |
+      A lag that jumps and shrinks again is normal. A lag that only grows means messages arrive faster than the group handles them, or it handles none.
+    related_item: measure_lag
+
+  - id: stage5_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You want a group to read its topic again from the first message. What must be true before `rpk group seek` can do it?"
+    options:
+      a: "The topic is deleted and created again"
+      b: "A consumer of the group is running to receive the change"
+      c: "The group is deleted first"
+      d: "No member of the group is running"
+    answer: d
+    explanation: |
+      The broker refuses to seek a group that has members. After the rewind the group handles the old messages a second time.
+    related_item: rewind_group

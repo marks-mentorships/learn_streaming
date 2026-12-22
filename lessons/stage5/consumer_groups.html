@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Consumer groups</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Consumer groups</h1>
+<p>Linh wants two things from the booking events: a revenue number and an alert for every cancellation. Tuan says the revenue job is too slow for one process. A <strong>consumer group</strong> covers both.</p>
+<p>A consumer group is a set of consumers with the same <code>group.id</code>. The members share the work of reading a topic.</p>
+<p><img alt="A topic with 4 partitions read by three groups. Group revenue has two members with two partitions each. Group alerts has one member with all four. A third group has five members: four have one partition each and the fifth waits." src="../../images/stage5/consumer_groups/groups_share_partitions.png" /></p>
+<h2>Same group.id: share the partitions</h2>
+<p>The broker gives each partition to exactly one member of the group at a time. Two members on 4 partitions get 2 each. Each message is handled by one of them.</p>
+<h2>Different group.id: everybody gets everything</h2>
+<p>Groups do not see each other. The <code>revenue</code> group gets every message. The <code>alerts</code> group gets every message too. Each group keeps its own place in the topic.</p>
+<p>So give each job its own <code>group.id</code>, and give copies of the same job the same one.</p>
+<h2>More members than partitions</h2>
+<p>A partition is never split. With 5 members on 4 partitions, one member gets nothing. It waits until another member leaves.</p>
+<p>The partition count is the limit: you cannot have more busy members in a group than the topic has partitions.</p>
+<h2>See it</h2>
+<p>Make a topic with 2 partitions:</p>
+<pre><code class="language-bash">./rpk topic create demo-orders -p 2
+</code></pre>
+<p>Save this as <code>demo_group.py</code> in the course folder. It starts three consumers in one group. Normally each consumer is its own process. Three in one file is enough to see the split.</p>
+<pre><code class="language-python">import time
+
+from confluent_kafka import Consumer
+
+from lab import BOOTSTRAP
+
+config = {&quot;bootstrap.servers&quot;: BOOTSTRAP, &quot;group.id&quot;: &quot;demo-team&quot;, &quot;session.timeout.ms&quot;: 6000}
+members = {name: Consumer(config) for name in (&quot;one&quot;, &quot;two&quot;, &quot;three&quot;)}
+for consumer in members.values():
+    consumer.subscribe([&quot;demo-orders&quot;])
+
+
+def show():
+    stop = time.time() + 10
+    while time.time() &lt; stop:  # joining a group happens inside poll()
+        for consumer in members.values():
+            consumer.poll(0.1)
+    for name, consumer in members.items():
+        print(name, &quot;has&quot;, sorted(tp.partition for tp in consumer.assignment()))
+
+
+show()
+input(&quot;Look at the group in another tab, then press Enter.&quot;)
+
+gone = next(name for name, consumer in members.items() if consumer.assignment())
+print(gone, &quot;leaves&quot;)
+members.pop(gone).close()
+show()
+
+for consumer in members.values():
+    consumer.close()
+</code></pre>
+<ul>
+<li><code>subscribe()</code> joins the group. The broker then hands out partitions.</li>
+<li><code>assignment()</code> returns the partitions this consumer has now.</li>
+<li><code>close()</code> leaves the group.</li>
+</ul>
+<p>Run it with <code>python demo_group.py</code>. After about 10 seconds it prints:</p>
+<pre><code class="language-text">one has [1]
+two has []
+three has [0]
+Look at the group in another tab, then press Enter.
+</code></pre>
+<p>Two partitions, three members: one waits. Which one waits can differ on your computer.</p>
+<p>While it waits for Enter, open another tab and ask the broker:</p>
+<pre><code class="language-bash">./rpk group list
+./rpk group describe demo-team
+</code></pre>
+<p><code>group list</code> shows every group on the broker. These are the lines for our group:</p>
+<pre><code class="language-text">BROKER  GROUP             STATE   TYPE
+0       demo-team         Stable  classic
+</code></pre>
+<p><code>group describe</code> shows one group:</p>
+<pre><code class="language-text">GROUP                  demo-team
+COORDINATOR-NODE       0
+COORDINATOR-PARTITION  __consumer_offsets/1
+STATE                  Stable
+BALANCER               range
+MEMBERS                3
+TOTAL-LAG              0
+
+TOPIC        PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                     CLIENT-ID  HOST
+demo-orders  0          -               0                 0               -     rdkafka-0bcef893-b4cc-46e7-b50a-ce07782376b5  rdkafka    /192.168.163.1
+demo-orders  1          -               0                 0               -     rdkafka-390485cd-be99-4b08-a924-83ca09ec4c3a  rdkafka    /192.168.163.1
+</code></pre>
+<ul>
+<li><code>MEMBERS</code> is 3, but only two member ids have a partition.</li>
+<li><code>MEMBER-ID</code> and <code>HOST</code> differ on every computer.</li>
+<li>The offset and lag columns are the subject of the next lesson.</li>
+</ul>
+<h2>Rebalance</h2>
+<p>Press Enter. One member with a partition leaves:</p>
+<pre><code class="language-text">one leaves
+two has [1]
+three has [0]
+</code></pre>
+<p>The member that waited now has work. Dealing the partitions again is called a <strong>rebalance</strong>. It happens when a member joins, leaves or goes silent. Reading pauses for a moment while it happens.</p>
+<h2>How the broker notices a dead member</h2>
+<p>A member that calls <code>close()</code> says goodbye. A member that crashes says nothing. Two timers catch that:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>What it watches</th>
+<th>Default in this client</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>session.timeout.ms</code></td>
+<td>heartbeats, sent in the background: is the process alive?</td>
+<td>45000 (45 seconds)</td>
+</tr>
+<tr>
+<td><code>max.poll.interval.ms</code></td>
+<td>the time between your <code>poll()</code> calls: is it still working?</td>
+<td>300000 (5 minutes)</td>
+</tr>
+</tbody>
+</table>
+<p>The course sets <code>session.timeout.ms</code> to 6000, so a crashed run does not block the next one for 45 seconds.</p>
+<p>The second timer matters for slow work. If you handle one batch for more than 5 minutes, you lose your partitions, even though the process is alive. With the timer set to 6 seconds and a 9 second <code>time.sleep()</code>, the client logs:</p>
+<pre><code class="language-text">%4|1797945843.108|MAXPOLL|rdkafka#consumer-1| [thrd:main]: Application maximum poll interval (6000ms) exceeded by 454ms (adjust max.poll.interval.ms for long-running message processing): leaving group
+</code></pre>
+<p>and the next <code>poll()</code> returns a message with the error <code>_MAX_POLL_EXCEEDED</code>.</p>
+<h2>Clean up</h2>
+<pre><code class="language-bash">rm demo_group.py
+./rpk group delete demo-team
+./rpk topic delete demo-orders
+</code></pre>
+<p>A group can only be deleted when it has no members.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>One <code>group.id</code> for two different jobs.</strong> They share the messages, so each job sees only a part.</li>
+<li><strong>A different <code>group.id</code> for two copies of one job.</strong> Both get every message, so everything is handled twice.</li>
+<li><strong>Adding members beyond the partition count.</strong> The extra ones wait and do nothing.</li>
+<li><strong>Reading <code>assignment()</code> before any <code>poll()</code>.</strong> The list is empty: the consumer has not joined yet.</li>
+<li><strong>Slow work between two polls.</strong> Past <code>max.poll.interval.ms</code> the consumer is removed from the group.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Committed offsets and lag</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Committed offsets and lag</h1>
+<p>An&rsquo;s consumer stops at night. In the morning it must carry on where it was. It can, because its group saves its place on the broker.</p>
+<h2>The bookmark</h2>
+<p>A <strong>committed offset</strong> is the group&rsquo;s bookmark. There is one per partition. The broker stores it in a topic called <code>__consumer_offsets</code>.</p>
+<p>It is the offset of the <strong>next</strong> message to read. If you handled offset 7 last, you commit 8.</p>
+<p><img alt="One partition with offsets 0 to 12. The committed offset is 8, the next message to read. The high watermark is 13. Offsets 8 to 12 are shaded as lag: 13 minus 8 is 5." src="../../images/stage5/committed_offsets/bookmark_and_lag.png" /></p>
+<h2>Where a consumer starts</h2>
+<ol>
+<li>The group has a committed offset for the partition: start there.</li>
+<li>It has none: use <code>auto.offset.reset</code>.</li>
+</ol>
+<p>So <code>"auto.offset.reset": "earliest"</code> seems to be ignored on the second run. It is only for a partition with no bookmark.</p>
+<h2>Automatic commit</h2>
+<p><code>enable.auto.commit</code> is on by default. The client commits in the background every 5 seconds, and again on <code>close()</code>.</p>
+<p>It saves what <code>poll()</code> or <code>consume()</code> <strong>handed to you</strong>, not what you finished. Try it. Make a topic with 10 messages:</p>
+<pre><code class="language-bash">./rpk topic create demo-letters
+printf 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n' | ./rpk topic produce demo-letters
+</code></pre>
+<p>Save this as <code>demo_auto.py</code> in the course folder. It takes 10 messages but finishes only 3:</p>
+<pre><code class="language-python">from confluent_kafka import Consumer
+
+from lab import BOOTSTRAP
+
+# enable.auto.commit is not set, so it is on
+consumer = Consumer({&quot;bootstrap.servers&quot;: BOOTSTRAP, &quot;group.id&quot;: &quot;demo-auto&quot;,
+                     &quot;auto.offset.reset&quot;: &quot;earliest&quot;, &quot;session.timeout.ms&quot;: 6000})
+consumer.subscribe([&quot;demo-letters&quot;])
+messages = consumer.consume(num_messages=10, timeout=20)
+for message in messages[:3]:
+    print(&quot;finished&quot;, message.value().decode())
+print(&quot;poll handed out&quot;, len(messages), &quot;and the program stops here&quot;)
+consumer.close()
+</code></pre>
+<p><code>python demo_auto.py</code> prints:</p>
+<pre><code class="language-text">finished a
+finished b
+finished c
+poll handed out 10 and the program stops here
+</code></pre>
+<p>Now ask for the bookmark:</p>
+<pre><code class="language-bash">./rpk group describe demo-auto
+</code></pre>
+<pre><code class="language-text">TOPIC         PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST
+demo-letters  0          10              0                 10              0
+</code></pre>
+<p>The group says it is done with all 10. Messages <code>d</code> to <code>j</code> will not come again to this group. A crash after a background commit loses messages the same way.</p>
+<h2>Manual commit</h2>
+<p>Turn automatic commit off, do the work, then commit. Save this as <code>demo_manual.py</code>:</p>
+<pre><code class="language-python">from confluent_kafka import Consumer
+
+from lab import BOOTSTRAP
+
+consumer = Consumer({&quot;bootstrap.servers&quot;: BOOTSTRAP, &quot;group.id&quot;: &quot;demo-manual&quot;,
+                     &quot;auto.offset.reset&quot;: &quot;earliest&quot;, &quot;enable.auto.commit&quot;: False,
+                     &quot;session.timeout.ms&quot;: 6000})
+consumer.subscribe([&quot;demo-letters&quot;])
+for message in consumer.consume(num_messages=4, timeout=20):
+    print(message.offset(), message.value().decode())
+consumer.commit(asynchronous=False)
+consumer.close()
+</code></pre>
+<ul>
+<li><code>enable.auto.commit: False</code>: nothing is saved unless you ask.</li>
+<li><code>commit(asynchronous=False)</code>: save the position and wait for the broker&rsquo;s answer.</li>
+</ul>
+<p>Run <code>python demo_manual.py</code> twice. The first run prints offsets 0 to 3:</p>
+<pre><code class="language-text">0 a
+1 b
+2 c
+3 d
+</code></pre>
+<p>The second run carries on:</p>
+<pre><code class="language-text">4 e
+5 f
+6 g
+7 h
+</code></pre>
+<h2>Lag</h2>
+<p><strong>Lag</strong> is how far a group is behind, per partition:</p>
+<pre><code class="language-text">lag = high watermark - committed offset
+</code></pre>
+<p>The <strong>high watermark</strong> is the offset the next new message will get.</p>
+<ul>
+<li>Lag that jumps and shrinks again is normal.</li>
+<li>Lag that keeps growing means the consumer is too slow or stuck.</li>
+</ul>
+<p>The group of the lag exercise is a good example. <code>reset</code> puts its topic and bookmarks in place:</p>
+<pre><code class="language-bash">python -m lab reset measure_lag
+./rpk group describe measure-lag
+</code></pre>
+<pre><code class="language-text">GROUP                  measure-lag
+COORDINATOR-NODE       0
+COORDINATOR-PARTITION  __consumer_offsets/2
+STATE                  Empty
+BALANCER
+MEMBERS                0
+TOTAL-LAG              206
+
+TOPIC        PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST
+measure-lag  0          94              0                 94              0
+measure-lag  1          60              0                 93              33
+measure-lag  2          13              0                 93              80
+measure-lag  3          -               0                 93              93
+</code></pre>
+<ul>
+<li><code>CURRENT-OFFSET</code> is the committed offset.</li>
+<li><code>LOG-END-OFFSET</code> is the high watermark.</li>
+<li><code>LAG</code> is the difference.</li>
+<li><code>-</code> means the group never committed this partition. Nothing there is handled, so rpk counts from <code>LOG-START-OFFSET</code>.</li>
+<li><code>STATE Empty</code> means no member is running. The bookmarks stay.</li>
+</ul>
+<p>In Python you ask for both numbers:</p>
+<ul>
+<li><code>consumer.committed([TopicPartition(topic, partition)])</code> returns the committed offset in <code>.offset</code>. It is negative when there is none.</li>
+<li><code>consumer.get_watermark_offsets(TopicPartition(topic, partition))</code> returns <code>(low, high)</code>.</li>
+</ul>
+<h2>Rewind</h2>
+<p>You fixed a bug and want to handle old messages again. The messages are still in the topic, so move the bookmark:</p>
+<pre><code class="language-bash">./rpk group seek GROUP --to start
+./rpk group seek GROUP --to end
+./rpk group seek GROUP --to 1772442000
+</code></pre>
+<ul>
+<li><code>start</code>: read everything the topic still holds.</li>
+<li><code>end</code>: skip what is waiting.</li>
+<li>A number: a unix time in seconds (milliseconds work too).</li>
+</ul>
+<p>The group must have <strong>no running members</strong>. With a member running, the broker refuses:</p>
+<pre><code class="language-text">TOPIC         PARTITION  PRIOR-OFFSET  CURRENT-OFFSET  ERROR
+demo-letters  0          0             10              INVALID_OPERATION: seeking a non-empty group is not allowed.
+</code></pre>
+<p>Read the <code>ERROR</code> column: nothing moved, and the command still exits with code 0. Stop the consumer and run it again:</p>
+<pre><code class="language-text">TOPIC         PARTITION  PRIOR-OFFSET  CURRENT-OFFSET
+demo-letters  0          0             10
+</code></pre>
+<p>A rewind means handling messages twice. Your sink must cope with that. Stage 7 shows how.</p>
+<h2>Clean up</h2>
+<pre><code class="language-bash">rm demo_auto.py demo_manual.py
+./rpk group delete demo-auto demo-manual
+./rpk topic delete demo-letters
+</code></pre>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Committing the last offset you handled.</strong> The committed offset is the next one to read. <code>commit()</code> with no offsets gets this right for you.</li>
+<li><strong>Committing before the work.</strong> A crash then skips messages.</li>
+<li><strong>Trusting automatic commit with work that can fail.</strong> It saves what was handed out.</li>
+<li><strong>Expecting <code>auto.offset.reset</code> to rewind.</strong> It does nothing when a bookmark exists. Use <code>./rpk group seek</code>.</li>
+<li><strong>Seeking while the consumer runs.</strong> Stop it first.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>
