@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>A pipeline that survives</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>A pipeline that survives</h1>
+<p>You have built each part. Now put them in an order that survives a crash at any line.</p>
+<h2>Five questions for any streaming sink</h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Answer in this course</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What if a message cannot be read?</td>
+<td>Send it to the dead letter queue (DLQ) with the error.</td>
+</tr>
+<tr>
+<td>What if it comes twice?</td>
+<td>A primary key, and <code>ON CONFLICT DO NOTHING</code>.</td>
+</tr>
+<tr>
+<td>What if it comes late?</td>
+<td>Window by <code>event_time</code>, and compute the touched windows again.</td>
+</tr>
+<tr>
+<td>What if the program dies here?</td>
+<td>Commit offsets last, so the batch is read again.</td>
+</tr>
+<tr>
+<td>How do I notice that it stopped?</td>
+<td>Watch lag, the DLQ and the newest event.</td>
+</tr>
+</tbody>
+</table>
+<h2>The order in one batch</h2>
+<ol>
+<li>Decode the messages.</li>
+<li>Send the bad ones to the DLQ and call <code>flush()</code>.</li>
+<li>In one transaction, write the events and the windows.</li>
+<li>Commit the offsets.</li>
+</ol>
+<p><img alt="The pipeline: a topic with 3 partitions, decode, a branch down to the DLQ, a DuckDB file holding events and window_revenue, and last the committed offsets. Three lightning marks show places where a crash leads to a repeat that does no harm." src="../../images/stage9/pipeline_design/whole_pipeline.png" /></p>
+<p><code>flush()</code> returning does not prove that the broker stored the DLQ message. In a real job, pass <code>on_delivery</code> and do not commit offsets if a DLQ message failed.</p>
+<p>DuckDB has one trap here. <code>executemany</code> with an empty list raises <code>InvalidInputException</code>. A batch of only bad messages has no rows, so guard the call:</p>
+<pre><code class="language-python">if rows:
+    con.executemany(&quot;INSERT INTO events VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING&quot;, rows)
+</code></pre>
+<h2>Crash it in each gap</h2>
+<p>This was run on a demo topic with one partition and 7 messages: 5 different events, 1 repeat and 1 bad message. The program was killed in one place, then run again.</p>
+<table>
+<thead>
+<tr>
+<th>The program dies</th>
+<th>After the crash</th>
+<th>After the next run</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Before the DLQ <code>flush()</code></td>
+<td>0 events, DLQ 0, nothing committed</td>
+<td>5 events, DLQ 1, committed 7</td>
+</tr>
+<tr>
+<td>After <code>flush()</code>, before <code>COMMIT</code></td>
+<td>0 events, DLQ 1, nothing committed</td>
+<td>5 events, DLQ 2, committed 7</td>
+</tr>
+<tr>
+<td>After <code>COMMIT</code>, before the offset commit</td>
+<td>5 events, DLQ 1, nothing committed</td>
+<td>5 events, DLQ 2, committed 7</td>
+</tr>
+<tr>
+<td>After the offset commit</td>
+<td>5 events, DLQ 1, committed 7</td>
+<td>5 events, DLQ 1, committed 7</td>
+</tr>
+</tbody>
+</table>
+<p>The events are right every time. The DLQ can get a message twice. That is fine: it is <strong>at least once</strong>, and people read it.</p>
+<h2>What to watch</h2>
+<p><strong>Lag per partition.</strong> Here 3 messages arrived and no consumer was running:</p>
+<pre><code class="language-bash">./rpk group describe demo-pipeline
+</code></pre>
+<pre><code class="language-text">GROUP                  demo-pipeline
+COORDINATOR-NODE       0
+COORDINATOR-PARTITION  __consumer_offsets/0
+STATE                  Empty
+BALANCER               
+MEMBERS                0
+TOTAL-LAG              3
+
+TOPIC          PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST
+demo-pipeline  0          7               0                 10              3                           
+</code></pre>
+<p>Lag that keeps growing means the consumer is stuck, stopped or too slow.</p>
+<p><strong>Messages in the DLQ.</strong> A sudden jump often means that the producer changed.</p>
+<p><strong>The newest event in the table:</strong> <code>SELECT max(event_time) FROM events</code>. If it stops moving while bookings still happen, something is broken. This also catches a producer that stopped, where lag stays 0.</p>
+<h2>Fix a bug after the fact</h2>
+<ol>
+<li>Stop the consumer.</li>
+<li>Deploy the fixed code.</li>
+<li>Remove the wrong rows.</li>
+<li>Rewind the group: <code>./rpk group seek demo-pipeline --to start</code></li>
+<li>Start the consumer and let it run.</li>
+</ol>
+<p><strong>Step 3 matters.</strong> The sink uses <code>ON CONFLICT DO NOTHING</code>. A replay adds rows that are missing, but it does not change a row that is already there. In the demo, a bug stored every amount 1000 times too small. After a rewind the total was still <code>1500</code>. After deleting the rows and rewinding again it was <code>1500000</code>. Delete the wrong rows in <code>events</code> and the windows built from them, or write the insert as an upsert.</p>
+<p>The rewind needs two things:</p>
+<ul>
+<li><strong>No running member in the group.</strong> Otherwise rpk refuses:</li>
+</ul>
+<pre><code class="language-text">TOPIC          PARTITION  PRIOR-OFFSET  CURRENT-OFFSET  ERROR
+demo-pipeline  0          10            0               INVALID_OPERATION: seeking a non-empty group is not allowed.
+</code></pre>
+<ul>
+<li><strong>The topic still has the data.</strong> Retention must be longer than the time it takes you to find the bug.</li>
+</ul>
+<h2>What this course left out</h2>
+<ul>
+<li><strong>Flink:</strong> an engine that runs windows and joins on streams across many machines.</li>
+<li><strong>Kafka Connect:</strong> ready-made connectors that move data in and out of Kafka.</li>
+<li><strong>Debezium and change data capture:</strong> turns the changes in a database into events.</li>
+<li><strong>Schema Registry:</strong> stores the shape of each event and refuses ones that break it.</li>
+<li><strong>Kafka operations:</strong> running a cluster of brokers, with copies, upgrades and monitoring.</li>
+</ul>
+<p>Next after this course: the <a href="https://github.com/marks-mentorships/learn_capstone">capstone project</a>.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Committing offsets before the write.</strong> A crash in between loses the batch.</li>
+<li><strong>Forgetting <code>flush()</code> for the DLQ.</strong> A crash can lose a bad message that you already committed past.</li>
+<li><strong>Expecting a replay to repair wrong rows.</strong> With <code>DO NOTHING</code> it does not.</li>
+<li><strong>Watching only whether the process runs.</strong> A running consumer can be stuck.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

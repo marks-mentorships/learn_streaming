@@ -1,0 +1,113 @@
+topic: stage9_batch_or_stream
+questions:
+  - id: stage9_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Linh asks for a new number. Which question best decides between batch and stream?"
+    options:
+      a: "Does anybody act on it within minutes?"
+      b: "Is the data larger than one computer can hold in memory?"
+      c: "Does the source system already send its data to a Kafka topic?"
+      d: "Has the team already got a broker running for some other job?"
+    answer: a
+    explanation: |
+      The deadline for the action decides. If nobody and no program acts within minutes, a batch job is cheaper to build, run and repair.
+    related_item: batch_or_stream
+
+  - id: stage9_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "An replaces a nightly job with a stream. What new work does the team take on?"
+    options:
+      a: "Writing the result by hand each morning, before the first people arrive at work"
+      b: "Watching a program that runs all day, and handling repeats and late data"
+      c: "Deleting the topic after each message, so nothing is read twice"
+      d: "Restarting the broker every night to load the new day"
+    answer: b
+    explanation: |
+      A stream never finishes. Somebody has to notice when it stops, and the sink must cope with repeats, late events and replays.
+    related_item: batch_or_stream
+
+  - id: stage9_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A team wants \"real-time\" signup counts. They read them once a week, on Thursday. What do you build?"
+    options:
+      a: "A stream with one-second windows, to be safe for later"
+      b: "A consumer that sends a message for each new signup"
+      c: "A batch job that runs before Thursday"
+      d: "A second topic that only holds the signup events"
+    answer: c
+    explanation: |
+      The action happens once a week. "Real-time" in a request is a wish, not a deadline.
+    related_item: pick_the_tool
+
+  - id: stage9_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A dashboard may be up to 30 minutes old. Why is a job every 15 minutes enough?"
+    options:
+      a: "It reads every event twice, so no event can ever be missed"
+      b: "It turns into a stream as soon as it runs more than once an hour"
+      c: "It needs no query, because the broker computes the totals itself"
+      d: "It meets the deadline and is still a simple job you can rerun"
+    answer: d
+    explanation: |
+      A job every 15 minutes is still batch. It is within the 30 minutes, and a failed run is fixed by running it again.
+    related_item: batch_or_stream
+
+  - id: stage9_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A batch recount from the raw events gives more revenue for one window than the streaming table. What does this tell you?"
+    options:
+      a: "The two results disagree, so look for the cause, such as a missed event"
+      b: "The batch is always the wrong one, because it runs hours after the stream has already finished"
+      c: "The broker has deleted messages from the topic"
+      d: "Nothing, since a stream and a batch never agree"
+    answer: a
+    explanation: |
+      The comparison shows where to look. Check that the recount removed repeats, then find which events the stream did not count. No error message would have told you.
+    related_item: reconcile
+
+  - id: stage9_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A window exists in the batch result only, so the stream value is NULL. What does `WHERE stream_revenue <> batch_revenue` do with that row?"
+    options:
+      a: "Keeps it, because NULL is different from every number you compare it to"
+      b: "Drops it, because the comparison gives NULL and not true"
+      c: "Stops the query with an error about the NULL"
+      d: "Keeps it, and fills the NULL with zero first"
+    answer: b
+    explanation: |
+      A comparison with NULL gives NULL, and WHERE keeps only true. IS DISTINCT FROM gives true here, so the row stays.
+    related_item: reconcile
+
+  - id: stage9_07
+    difficulty: hard
+    type: multiple_choice
+    prompt: "In one batch of the final pipeline, what is the safe order after decoding?"
+    options:
+      a: "Commit the offsets, write the DuckDB transaction, then flush the DLQ"
+      b: "Write the DuckDB transaction, commit offsets, flush the DLQ"
+      c: "Flush the DLQ, write the DuckDB transaction, commit offsets"
+      d: "Flush the DLQ, commit offsets, write the DuckDB transaction"
+    answer: c
+    explanation: |
+      Offsets go last. A crash before that reads the batch again, and the sink ignores the events it already has. Offsets committed too early lose data.
+    related_item: booking_pipeline
+
+  - id: stage9_08
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Messages keep arriving, but you suspect the consumer is stuck. Which number do you watch?"
+    options:
+      a: "The number of partitions of the topic"
+      b: "The retention time set on the topic"
+      c: "The number of consumer groups on the broker"
+      d: "The lag of its group per partition"
+    answer: d
+    explanation: |
+      Lag is the end of the partition minus the committed offset. If it keeps growing, the consumer is not keeping up or not committing.
+    related_item: pipeline_design

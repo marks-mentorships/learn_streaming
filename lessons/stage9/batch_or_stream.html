@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>When batch is the better answer</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>When batch is the better answer</h1>
+<p>Somebody asks An for a &ldquo;real-time&rdquo; number. An can now build a stream. That does not mean An should.</p>
+<p>A <strong>batch</strong> job runs at a set time, reads the data that is there, writes the result and stops. A <strong>stream</strong> job runs all the time and handles each message as it arrives.</p>
+<h2>The question that decides</h2>
+<p><strong>Does a person or a program act on the result within minutes?</strong></p>
+<p>If yes, stream. If no, use batch.</p>
+<p><img alt="A line from &quot;once a month&quot; to &quot;within a second&quot; with six requests on it. A violet line at &quot;minutes&quot; splits it. Left, batch: owner newsletter list, cleaning plan, city occupancy table. Right, stream: server error alert, booked room hidden in the app, spam message blocked." src="../../images/stage9/batch_or_stream/minutes_line.png" /></p>
+<h2>What a stream costs</h2>
+<p>You have now met all of these:</p>
+<ul>
+<li>A program that runs day and night.</li>
+<li>Somebody who wakes up when it stops.</li>
+<li>Repeated messages, so the sink must be idempotent.</li>
+<li>Late data, so you need event time, windows and a rule for stragglers.</li>
+<li>Replays after a bug, so you plan offsets and retention.</li>
+</ul>
+<h2>What batch gives you</h2>
+<ul>
+<li>The whole data at once. A late event is in the table by the next run or the one after.</li>
+<li>A simple rerun. Something broke? Run the job again.</li>
+<li>A query you can read.</li>
+</ul>
+<p>A job every hour, or every 15 minutes, is still batch. It answers most &ldquo;real-time&rdquo; requests.</p>
+<h2>Good reasons to stream</h2>
+<ul>
+<li>Fraud checks: the decision must come before the money moves.</li>
+<li>Alerts: somebody has to react now.</li>
+<li>Live availability: a booked room must not stay on sale.</li>
+<li>One source that feeds many systems. Each reads the topic with its own consumer group.</li>
+</ul>
+<h2>Both together</h2>
+<p>Many teams do this:</p>
+<ol>
+<li>Collect events in a topic all the time.</li>
+<li>Load them into the warehouse in small batches.</li>
+<li>Model them there, in SQL.</li>
+</ol>
+<h2>Ask back</h2>
+<p>&ldquo;What will you do differently if you know it five minutes earlier?&rdquo;</p>
+<p><strong>Worked example.</strong> Linh says: &ldquo;The cleaning dashboard should be real time.&rdquo;</p>
+<table>
+<thead>
+<tr>
+<th>An asks</th>
+<th>Linh answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Who looks at it?</td>
+<td>The cleaning team lead.</td>
+</tr>
+<tr>
+<td>When?</td>
+<td>At 16:00, to plan tomorrow.</td>
+</tr>
+<tr>
+<td>What changes if it is five minutes fresher?</td>
+<td>Nothing.</td>
+</tr>
+</tbody>
+</table>
+<p>A batch job at 15:30 is enough. No program has to run all day.</p>
+<h2>Check the stream with a batch</h2>
+<p>A stream can be wrong without any error. So recompute yesterday from the raw events in one batch query, and compare. This finds bugs that no alert will.</p>
+<p>The raw events hold every delivery, repeats included. Remove the repeats first. If you do not, the batch counts an event twice and reports a difference that is not real.</p>
+<p>To compare two results in SQL you need two things:</p>
+<ul>
+<li><code>FULL JOIN ... USING (key)</code> keeps the rows that only one side has. The missing side is <code>NULL</code>. A plain <code>JOIN</code> drops them.</li>
+<li><code>a IS DISTINCT FROM b</code> is like <code>a &lt;&gt; b</code>, but it also answers true or false when a side is <code>NULL</code>.</li>
+</ul>
+<p>Save this as <code>demo_join.py</code> in the course folder. It compares bookings per city from an app with a recount:</p>
+<pre><code class="language-python">import duckdb
+
+con = duckdb.connect()
+con.sql(&quot;CREATE TABLE app AS FROM (VALUES ('Da Nang', 12), ('Hoi An', 7), ('Hue', 4)) t(city, bookings)&quot;)
+con.sql(&quot;CREATE TABLE recount AS FROM (VALUES ('Da Nang', 12), ('Hoi An', 9), ('Hanoi', 20)) t(city, bookings)&quot;)
+con.sql(&quot;&quot;&quot;
+SELECT city, a.bookings AS app, r.bookings AS recount,
+       a.bookings &lt;&gt; r.bookings AS not_equal,
+       a.bookings IS DISTINCT FROM r.bookings AS is_distinct
+FROM app a FULL JOIN recount r USING (city)
+ORDER BY city
+&quot;&quot;&quot;).show()
+</code></pre>
+<pre><code class="language-bash">python demo_join.py
+</code></pre>
+<pre><code class="language-text">┌─────────┬───────┬─────────┬───────────┬─────────────┐
+│  city   │  app  │ recount │ not_equal │ is_distinct │
+│ varchar │ int32 │  int32  │  boolean  │   boolean   │
+├─────────┼───────┼─────────┼───────────┼─────────────┤
+│ Da Nang │    12 │      12 │ false     │ false       │
+│ Hanoi   │  NULL │      20 │ NULL      │ true        │
+│ Hoi An  │     7 │       9 │ true      │ true        │
+│ Hue     │     4 │    NULL │ NULL      │ true        │
+└─────────┴───────┴─────────┴───────────┴─────────────┘
+</code></pre>
+<p>Look at <code>Hanoi</code> and <code>Hue</code>. Each is on one side only, and <code>not_equal</code> is <code>NULL</code>. <code>WHERE</code> keeps only rows that are true, so <code>WHERE a.bookings &lt;&gt; r.bookings</code> would hide both. <code>IS DISTINCT FROM</code> keeps them.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Taking &ldquo;real time&rdquo; as a deadline.</strong> Ask who acts, and how soon.</li>
+<li><strong>Streaming because you can.</strong> Then somebody has to keep it running.</li>
+<li><strong>Comparing with <code>&lt;&gt;</code>.</strong> Rows that are missing on one side disappear from the result.</li>
+<li><strong>Recomputing from raw events with the repeats still in.</strong></li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>
