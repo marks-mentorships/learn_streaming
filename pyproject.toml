@@ -9,7 +9,7 @@ description = "Learn streaming: an interactive terminal course about Kafka topic
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.0",
+    "learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.1",
     "confluent-kafka==2.16.2",
     "duckdb==2.0.1",
 ]

@@ -27,7 +27,7 @@ def verify(course: Path, item_id: str) -> str:
 
 def test_every_exercise(tmp_path):
     course = tmp_path / "course"
-    shutil.copytree(ROOT, course, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", "progress.txt"))
+    shutil.copytree(ROOT, course, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", "progress.txt", "node_modules"))
     exercises = [i for i in Course(ROOT, name="smoke").items if i.type == "exercise" and i.has_verifier]
     assert exercises, "curriculum.yaml has no exercise with a verifier"
     for item in exercises:

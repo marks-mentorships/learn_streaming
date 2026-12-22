@@ -9,6 +9,10 @@ build/
 # Per-machine learner state: never committed
 progress.txt
 curriculum.html
+certificate.html
 
 # DuckDB files written by exercises
 /data/
+
+# Installed or symlinked, so no trailing slash
+drawings/node_modules

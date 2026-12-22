@@ -68,11 +68,10 @@ No account and no cloud. After the image and the packages are downloaded, the co
 | `tests/test_engine_smoke.py` | The engine template's test: every scaffold fails, every solution passes | done |
 | `lessons/stageN/<id>.md`, `.html` | Lesson pages, only for items of type lesson | to build |
 | `hints/stageN/<id>.md` | Three hints per exercise, from this file | to build |
-| `quiz/stageN.yaml`, `images/`, `GLOSSARY.md`, `LICENSE`, `build_lessons.py`, CI | See the `new-course` template of learn_engine | to build |
+| `quiz/stageN.yaml`, `drawings/src/`, `images/` | Quizzes and drawings, from this file | to build |
+| `GLOSSARY.md`, `LICENSE`, `uv.lock`, `build_lessons.py`, `drawings/render.mjs`, CI | From the `new-course` template of learn_engine and from learn_snowflake | done |
 
-CI: `tests/` needs the broker, so the workflow must run `docker compose up -d --wait` before pytest. Whether the shared workflow in the engine template does this was not checked.
-
-`uv.lock` is missing on purpose: it can only be made once `learn_engine` is on GitHub with the tag `v0.1.0`.
+CI: `tests/` needs the broker. The shared workflow does not start one, so `tests/conftest.py` runs `docker compose up -d --wait` before the first test.
 
 ## The data
 

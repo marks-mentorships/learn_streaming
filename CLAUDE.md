@@ -16,11 +16,11 @@ The course runs on the shared engine (`learn_engine`). This repo holds content, 
 | Starting data | a function in `lab/fixtures.py`, listed in `SETUP` |
 | Hints | `hints/stageN/<id>.md`: exactly 3 `## Hint N` sections, from SPEC.md |
 | Quiz | `quiz/stageN.yaml`, attached to the stage's last item |
-| Drawings | `images/stageN/<lesson id>/` |
+| Drawings | `drawings/src/stageN/<lesson id>/<name>.js`, rendered to `images/stageN/<lesson id>/<name>.png` |
 
 An exercise has no lesson page of its own. Its `lesson:` points at the page in its stage that teaches it, so that page must cover everything the exercise needs. An `id` never changes: `progress.txt` stores it, and the lab names topics, groups and DuckDB files after it.
 
-After writing Markdown, build the HTML: `python build_lessons.py lessons/stageN/<id>.md`. Never edit `.html` by hand.
+How to build pages and pictures: see [Building lessons and drawings](#building-lessons-and-drawings). Terms are defined in [GLOSSARY.md](GLOSSARY.md).
 
 ## Writing style
 
@@ -42,6 +42,8 @@ Words, used the same way everywhere: **broker** (not server), **topic**, **parti
 **Do not give the answer away.** A lesson's worked example uses other offsets, times and topics than the exercise. SPEC.md says which.
 
 ## The broker
+
+While other agents work, do not stop it. `docker compose up -d --wait` on a running broker changes nothing.
 
 ```bash
 docker compose up -d --wait     # start; returns when it is healthy
@@ -89,16 +91,54 @@ One file per stage, 8 to 10 questions: `multiple_choice` with options `a` to `d`
 - The engine shuffles options. In an explanation write "option b"; never "the first option" or "all of the above".
 - Ask what happens in a situation, not for a definition.
 
-## Drawings
+## Building lessons and drawings
 
-Ink on white, handwriting, one violet highlight on the point, at most one blue accent. SPEC.md describes one drawing per lesson. Add another only when the text needs it. Draw real data: event ids, offsets, partition numbers from the course. Logs run from left to right, oldest first, with offset 0 at the left. Open every picture and check for cut-off text, overlaps and wrong data. The alt text says what the picture shows.
+Run everything from the course folder. Always name your own files: without arguments, both tools rebuild every stage, also the ones other agents are working on.
+
+**One lesson page.** The Markdown source is `lessons/stageN/<id>.md`. This writes `lessons/stageN/<id>.html` next to it:
+
+```bash
+env -u VIRTUAL_ENV uv run python build_lessons.py lessons/stageN/<id>.md
+```
+
+Never edit `.html` by hand. Build again after every change to the Markdown, and commit both files.
+
+**One drawing.** The source is `drawings/src/stageN/<lesson id>/<name>.js`, with `<name>` in snake_case. This writes the PNG to the path in the `// out:` line:
+
+```bash
+~/.nvm/versions/node/v22.23.2/bin/node drawings/render.mjs drawings/src/stageN/<lesson id>/<name>.js
+```
+
+It needs Node 22 and `drawings/node_modules`, which git ignores. In a new clone, make it once: `cd drawings && npm install && npx playwright install chromium-headless-shell`, or link the folder of a sibling course: `ln -s ../../learn_snowflake/drawings/node_modules drawings/node_modules`.
+
+A source starts with these lines. The `// out:` path starts at the course folder:
+
+```js
+// size: 2000x1000
+// out: images/stage0/welcome/one_log_two_readers.png
+// Reader gets: <one sentence: what the reader should understand at a glance>
+```
+
+`drawings/src/stage0/welcome/one_log_two_readers.js` is a complete example. These helpers are ready to use (see `drawings/render.mjs`): `rect`, `ell`, `line`, `curve`, `arrow(points, options)`, `highlight(x, y, w, h)`, `text(s, x, y, size, anchor, color)`, `lines(array, x, y, size)`, `cyl(x, y, w, h)` for a database, `frame(x, y, w, h, 'browser'|'terminal'|'editor', title)`, `person(...)`, `signature()`, the canvas size `W` and `H`, and the colours `INK`, `GREY`, `BLUE`, `VIOLET`.
+
+In the lesson, link it with a path relative to the page: `![what the picture shows](../../images/stageN/<lesson id>/<name>.png)`.
+
+**Style**
+
+- 2000 wide, 900 to 1200 high. Ink on white, hand-drawn rough.js shapes, handwriting for every word.
+- A page shows the picture at about 812 px, so text is 34 or bigger, and code 36 to 44. Lowercase sentence case. Code and names keep their real case.
+- At most one violet `highlight()`, on the point of the picture. Call it before you draw the ink on top. At most one `BLUE` accent.
+- Draw real data, not icons: event ids, offsets, partition numbers from the course. Logs run from left to right, oldest first, with offset 0 at the left.
+- No title in the picture and no logos. `signature()` on every drawing, with nothing over it in the bottom right corner.
+- SPEC.md describes one drawing per lesson. Add another only when the text needs it.
+- The alt text says what the picture shows.
+- Open every PNG after every render. Check for cut-off text, overlaps, arrows that miss their target, and wrong data.
 
 ## Tests
 
 ```bash
-docker compose up -d --wait
-python -m pytest -q tests                 # about 4 minutes: every scaffold fails, every solution passes
-streaming-learn lint                      # curriculum and files agree
+env -u VIRTUAL_ENV uv run pytest -q tests          # about 5 minutes; starts the broker; every scaffold fails, every solution passes
+env -u VIRTUAL_ENV uv run streaming-learn lint     # curriculum and files agree
 ```
 
 There is one broker per computer. Do not run the tests in two copies of this repo at the same time, and do not run them while somebody uses the course on the same machine.
@@ -107,8 +147,8 @@ To check one exercise, copy its solution over the exercise file, run `python -m 
 
 ## Rules for agents working in parallel
 
-- Touch only your own stage's files: `lessons/stageN/`, `hints/stageN/`, `quiz/stageN.yaml` and `images/stageN/`.
+- Touch only your own stage's files: `lessons/stageN/`, `hints/stageN/`, `quiz/stageN.yaml`, `drawings/src/stageN/` and `images/stageN/`.
 - `exercises/`, `originals/`, `solutions/`, `checks/`, `lab/`, `verifier/`, `cli/`, `curriculum.yaml` and `docker-compose.yml` are finished and tested. If something there is wrong, say so in your report.
-- All agents share one broker. `python -m lab reset` or `run` on another stage's exercise can break somebody else's check. Never run `streaming-learn reset` or `docker compose down`.
+- All agents share one broker. `python -m lab reset` or `run` on another stage's exercise can break somebody else's check. Work only on your own stage's exercises. Two agents must not run the same exercise at the same time. Never run `pytest tests`, `streaming-learn reset`, `docker compose stop` or `docker compose down` while others work. `python -m lab run <id>` runs the file in `exercises/`, so put a scaffold back after you try a solution: `cp originals/stageN/<file> exercises/stageN/<file>`.
 - Do not commit or push unless your task says so.
 - Link only to public repos of the organisation, never to a private course.

@@ -46,9 +46,8 @@ Everything runs on your computer. No account, no cloud.
 cd ~
 git clone https://github.com/marks-mentorships/learn_streaming.git
 cd learn_streaming
-uv venv --python 3.13
+uv sync
 source .venv/bin/activate
-uv pip install -e .
 streaming-learn
 ```
 
