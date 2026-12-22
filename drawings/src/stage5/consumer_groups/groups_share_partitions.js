@@ -20,9 +20,10 @@ highlight(856, 946, 308, 84);
 [0, 1, 2, 3].forEach(i => { box(565 + i * 95, 'member ' + (i + 1)); read(565 + i * 95, 'partition ' + i); });
 box(950, 'member 5'); read(950, 'nothing: it waits');
 // each group reads the whole topic
-arrow([[440, 260], [640, 190], [840, 180]], {});
-arrow([[440, 420], [640, 415], [840, 413]], {});
-arrow([[440, 600], [630, 730], [840, 750]], {});
-text('every group', 640, 300, 40, 'middle', GREY);
-text('gets every message', 640, 348, 40, 'middle', GREY);
+rect(60, 160, 390, 610);
+arrow([[465, 250], [650, 190], [840, 180]], {});
+arrow([[465, 425], [650, 418], [840, 413]], {});
+arrow([[465, 600], [640, 730], [840, 750]], {});
+text('every group', 660, 300, 36, 'middle', GREY);
+text('gets every message', 660, 346, 36, 'middle', GREY);
 signature();

@@ -15,7 +15,7 @@ It is the offset of the **next** message to read. If you handled offset 7 last, 
 1. The group has a committed offset for the partition: start there.
 2. It has none: use `auto.offset.reset`.
 
-So `"auto.offset.reset": "earliest"` seems to be ignored on the second run. It is only for a partition with no bookmark.
+So `"auto.offset.reset": "earliest"` seems to be ignored on the second run. It is for a partition with no bookmark. It also applies when the bookmark points at an offset that is gone, for example after retention deleted it.
 
 ## Automatic commit
 
@@ -169,14 +169,14 @@ You fixed a bug and want to handle old messages again. The messages are still in
 - `end`: skip what is waiting.
 - A number: a unix time in seconds (milliseconds work too).
 
-The group must have **no running members**. With a member running, the broker refuses:
+The group must have **no running members**. Here `demo-auto` was first moved to the start. Then `./rpk group seek demo-auto --to end` ran while a consumer of the group was running. The broker refuses:
 
 ```text
 TOPIC         PARTITION  PRIOR-OFFSET  CURRENT-OFFSET  ERROR
 demo-letters  0          0             10              INVALID_OPERATION: seeking a non-empty group is not allowed.
 ```
 
-Read the `ERROR` column: nothing moved, and the command still exits with code 0. Stop the consumer and run it again:
+Read the `ERROR` column: nothing moved, and the command still exits with code 0. Stop the consumer and run the same command again:
 
 ```text
 TOPIC         PARTITION  PRIOR-OFFSET  CURRENT-OFFSET
@@ -198,7 +198,7 @@ rm demo_auto.py demo_manual.py
 - **Committing the last offset you handled.** The committed offset is the next one to read. `commit()` with no offsets gets this right for you.
 - **Committing before the work.** A crash then skips messages.
 - **Trusting automatic commit with work that can fail.** It saves what was handed out.
-- **Expecting `auto.offset.reset` to rewind.** It does nothing when a bookmark exists. Use `./rpk group seek`.
+- **Expecting `auto.offset.reset` to rewind.** It does not rewind a group that has a valid bookmark. Use `./rpk group seek`.
 - **Seeking while the consumer runs.** Stop it first.
 
 Press `n` and do the exercise.

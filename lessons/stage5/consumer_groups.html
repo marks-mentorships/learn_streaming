@@ -16,7 +16,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p>A consumer group is a set of consumers with the same <code>group.id</code>. The members share the work of reading a topic.</p>
 <p><img alt="A topic with 4 partitions read by three groups. Group revenue has two members with two partitions each. Group alerts has one member with all four. A third group has five members: four have one partition each and the fifth waits." src="../../images/stage5/consumer_groups/groups_share_partitions.png" /></p>
 <h2>Same group.id: share the partitions</h2>
-<p>The broker gives each partition to exactly one member of the group at a time. Two members on 4 partitions get 2 each. Each message is handled by one of them.</p>
+<p>The group gives each partition to exactly one member of the group at a time. Two members on 4 partitions get 2 each. Each message is handled by one of them.</p>
 <h2>Different group.id: everybody gets everything</h2>
 <p>Groups do not see each other. The <code>revenue</code> group gets every message. The <code>alerts</code> group gets every message too. Each group keeps its own place in the topic.</p>
 <p>So give each job its own <code>group.id</code>, and give copies of the same job the same one.</p>
@@ -61,7 +61,7 @@ for consumer in members.values():
     consumer.close()
 </code></pre>
 <ul>
-<li><code>subscribe()</code> joins the group. The broker then hands out partitions.</li>
+<li><code>subscribe()</code> joins the group. The group then hands out partitions.</li>
 <li><code>assignment()</code> returns the partitions this consumer has now.</li>
 <li><code>close()</code> leaves the group.</li>
 </ul>

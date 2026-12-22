@@ -8,7 +8,7 @@ A consumer group is a set of consumers with the same `group.id`. The members sha
 
 ## Same group.id: share the partitions
 
-The broker gives each partition to exactly one member of the group at a time. Two members on 4 partitions get 2 each. Each message is handled by one of them.
+The group gives each partition to exactly one member of the group at a time. Two members on 4 partitions get 2 each. Each message is handled by one of them.
 
 ## Different group.id: everybody gets everything
 
@@ -66,7 +66,7 @@ for consumer in members.values():
     consumer.close()
 ```
 
-- `subscribe()` joins the group. The broker then hands out partitions.
+- `subscribe()` joins the group. The group then hands out partitions.
 - `assignment()` returns the partitions this consumer has now.
 - `close()` leaves the group.
 
