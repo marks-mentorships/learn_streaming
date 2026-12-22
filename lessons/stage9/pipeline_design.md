@@ -47,6 +47,8 @@ The events are right every time. The DLQ can get a message twice. That is fine: 
 
 **Lag per partition.** Here 3 messages arrived and no consumer was running:
 
+The output below comes from that demo. After the exercise, run the same command on your own group: `./rpk group describe booking-pipeline`.
+
 ```bash
 ./rpk group describe demo-pipeline
 ```
@@ -74,11 +76,12 @@ Lag that keeps growing means the consumer is stuck, stopped or too slow.
 
 1. Stop the consumer.
 2. Deploy the fixed code.
-3. Remove the wrong rows.
-4. Rewind the group: `./rpk group seek demo-pipeline --to start`
-5. Start the consumer and let it run.
+3. Check that the topic still has the messages. In `./rpk group describe`, `LOG-START-OFFSET` must not be past the first one you need.
+4. Remove the wrong rows.
+5. Rewind the group: `./rpk group seek demo-pipeline --to start`
+6. Start the consumer and let it run.
 
-**Step 3 matters.** The sink uses `ON CONFLICT DO NOTHING`. A replay adds rows that are missing, but it does not change a row that is already there. In the demo, a bug stored every amount 1000 times too small. After a rewind the total was still `1500`. After deleting the rows and rewinding again it was `1500000`. Delete the wrong rows in `events` and the windows built from them, or write the insert as an upsert.
+**Step 4 matters.** The sink uses `ON CONFLICT DO NOTHING`. A replay adds rows that are missing, but it does not change a row that is already there. In the demo, a bug stored every amount 1000 times too small. After a rewind the total was still `1500`. After deleting the rows and rewinding again it was `1500000`. Delete the wrong rows in `events` and the windows built from them, or write the insert as an upsert.
 
 The rewind needs two things:
 

@@ -93,6 +93,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p>The events are right every time. The DLQ can get a message twice. That is fine: it is <strong>at least once</strong>, and people read it.</p>
 <h2>What to watch</h2>
 <p><strong>Lag per partition.</strong> Here 3 messages arrived and no consumer was running:</p>
+<p>The output below comes from that demo. After the exercise, run the same command on your own group: <code>./rpk group describe booking-pipeline</code>.</p>
 <pre><code class="language-bash">./rpk group describe demo-pipeline
 </code></pre>
 <pre><code class="language-text">GROUP                  demo-pipeline
@@ -113,11 +114,12 @@ demo-pipeline  0          7               0                 10              3
 <ol>
 <li>Stop the consumer.</li>
 <li>Deploy the fixed code.</li>
+<li>Check that the topic still has the messages. In <code>./rpk group describe</code>, <code>LOG-START-OFFSET</code> must not be past the first one you need.</li>
 <li>Remove the wrong rows.</li>
 <li>Rewind the group: <code>./rpk group seek demo-pipeline --to start</code></li>
 <li>Start the consumer and let it run.</li>
 </ol>
-<p><strong>Step 3 matters.</strong> The sink uses <code>ON CONFLICT DO NOTHING</code>. A replay adds rows that are missing, but it does not change a row that is already there. In the demo, a bug stored every amount 1000 times too small. After a rewind the total was still <code>1500</code>. After deleting the rows and rewinding again it was <code>1500000</code>. Delete the wrong rows in <code>events</code> and the windows built from them, or write the insert as an upsert.</p>
+<p><strong>Step 4 matters.</strong> The sink uses <code>ON CONFLICT DO NOTHING</code>. A replay adds rows that are missing, but it does not change a row that is already there. In the demo, a bug stored every amount 1000 times too small. After a rewind the total was still <code>1500</code>. After deleting the rows and rewinding again it was <code>1500000</code>. Delete the wrong rows in <code>events</code> and the windows built from them, or write the insert as an upsert.</p>
 <p>The rewind needs two things:</p>
 <ul>
 <li><strong>No running member in the group.</strong> Otherwise rpk refuses:</li>
