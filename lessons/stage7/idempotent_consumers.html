@@ -25,7 +25,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </thead>
 <tbody>
 <tr>
-<td>set booking 1001 to paid</td>
+<td>set booking 1116 to paid</td>
 <td>paid</td>
 <td>yes</td>
 </tr>
@@ -68,7 +68,7 @@ insert 2 plain: 6 keyed: 3
 <li><code>ON CONFLICT DO NOTHING</code> turns that error into a skip.</li>
 </ul>
 <p><code>ON CONFLICT</code> needs the key. Using it on the table <code>plain</code> raises this error:</p>
-<pre><code class="language-text">BinderException Binder Error: There are no UNIQUE/PRIMARY KEY constraints that refer to this table, specify ON CONFLICT columns manually
+<pre><code class="language-text">_duckdb.BinderException: Binder Error: There are no UNIQUE/PRIMARY KEY constraints that refer to this table, specify ON CONFLICT columns manually
 </code></pre>
 <p>This also removes repeats that the app sent itself, because both copies carry the same event id.</p>
 <h2>Pattern 2: an upsert that checks the time</h2>
@@ -104,18 +104,15 @@ after ROLLBACK: 6
 </code></pre>
 <p><code>COMMIT</code> keeps the changes. <code>ROLLBACK</code>, or a crash before <code>COMMIT</code>, undoes all of them.</p>
 <p><img alt="One DuckDB transaction holds two tables, deliveries and kafka_offsets. A crash before COMMIT undoes both. At start the consumer reads kafka_offsets and assigns itself to those positions." src="../../images/stage7/idempotent_consumers/one_box.png" /></p>
+<p><code>fetchall()</code> returns a list of pairs, and <code>dict()</code> turns pairs into a dict:</p>
+<pre><code class="language-python">print(dict(con.execute(&quot;SELECT * FROM (VALUES (0, 12), (1, 9))&quot;).fetchall()))
+</code></pre>
+<pre><code class="language-text">{0: 12, 1: 9}
+</code></pre>
 <p>The sink then works like this:</p>
 <ol>
-<li>
-<p>At the start, read the saved positions from your offsets table into a dict <code>{partition: next_offset}</code>. <code>fetchall()</code> returns a list of pairs, and <code>dict()</code> turns pairs into a dict:</p>
-<p><code>python
-print(dict(con.execute("SELECT * FROM (VALUES (0, 12), (1, 9))").fetchall()))</code></p>
-<p><code>text
-{0: 12, 1: 9}</code></p>
-</li>
-<li>
-<p>Tell the consumer where to start, with <code>assign()</code> in place of <code>subscribe()</code>. Each <code>TopicPartition(topic, partition, offset)</code> is one start position.</p>
-</li>
+<li>At the start, read the saved positions from your offsets table into a dict <code>{partition: next_offset}</code>.</li>
+<li>Tell the consumer where to start, with <code>assign()</code> in place of <code>subscribe()</code>. Each <code>TopicPartition(topic, partition, offset)</code> is one start position.</li>
 <li>For each batch: <code>BEGIN</code>, write the rows, write the positions, <code>COMMIT</code>.</li>
 </ol>
 <p>The position to save is the <strong>next</strong> offset to read: the last message&rsquo;s offset + 1.</p>

@@ -8,7 +8,7 @@ An operation is **idempotent** when doing it twice gives the same result as doin
 
 | Operation | Twice gives | Idempotent? |
 | --- | --- | --- |
-| set booking 1001 to paid | paid | yes |
+| set booking 1116 to paid | paid | yes |
 | add 100,000 to revenue | 200,000 | no |
 | insert a row into a table with no key | two rows | no |
 
@@ -50,7 +50,7 @@ insert 2 plain: 6 keyed: 3
 `ON CONFLICT` needs the key. Using it on the table `plain` raises this error:
 
 ```text
-BinderException Binder Error: There are no UNIQUE/PRIMARY KEY constraints that refer to this table, specify ON CONFLICT columns manually
+_duckdb.BinderException: Binder Error: There are no UNIQUE/PRIMARY KEY constraints that refer to this table, specify ON CONFLICT columns manually
 ```
 
 This also removes repeats that the app sent itself, because both copies carry the same event id.
@@ -102,18 +102,19 @@ after ROLLBACK: 6
 
 ![One DuckDB transaction holds two tables, deliveries and kafka_offsets. A crash before COMMIT undoes both. At start the consumer reads kafka_offsets and assigns itself to those positions.](../../images/stage7/idempotent_consumers/one_box.png)
 
+`fetchall()` returns a list of pairs, and `dict()` turns pairs into a dict:
+
+```python
+print(dict(con.execute("SELECT * FROM (VALUES (0, 12), (1, 9))").fetchall()))
+```
+
+```text
+{0: 12, 1: 9}
+```
+
 The sink then works like this:
 
-1. At the start, read the saved positions from your offsets table into a dict `{partition: next_offset}`. `fetchall()` returns a list of pairs, and `dict()` turns pairs into a dict:
-
-    ```python
-    print(dict(con.execute("SELECT * FROM (VALUES (0, 12), (1, 9))").fetchall()))
-    ```
-
-    ```text
-    {0: 12, 1: 9}
-    ```
-
+1. At the start, read the saved positions from your offsets table into a dict `{partition: next_offset}`.
 2. Tell the consumer where to start, with `assign()` in place of `subscribe()`. Each `TopicPartition(topic, partition, offset)` is one start position.
 3. For each batch: `BEGIN`, write the rows, write the positions, `COMMIT`.
 

@@ -35,7 +35,7 @@ questions:
     options:
       a: "Add the amount to the day's revenue"
       b: "Add 1 to the count of paid bookings"
-      c: "Set booking 1001's status to paid"
+      c: "Set booking 1116's status to paid"
       d: "Insert a row into a table with no key"
     answer: c
     explanation: |
