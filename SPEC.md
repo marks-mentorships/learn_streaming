@@ -2013,8 +2013,10 @@ Scaffold, `exercises/stage6/latest_status.sql`:
 --
 -- 1. booking_status: one row per booking, with the newest event by event_time.
 --    Columns: booking_id, city, amount, status (the event_type), updated_at (the event_time)
--- 2. city_revenue: the paid revenue per city. Count each event once, although some were stored twice.
+-- 2. city_revenue: the paid revenue per city: the sum of amount over the booking_paid events.
+--    Count each event once, although some were stored twice.
 --    Columns: city, revenue
+--    (No booking in this data is both paid and cancelled. In real data, ask if a refund must be taken off.)
 --
 -- Try it:  python -m lab run latest_status
 -- Look:    python -c "import duckdb; print(duckdb.connect('data/latest_status.duckdb').sql('FROM city_revenue'))"
@@ -3111,7 +3113,8 @@ and three cannot be decoded. For each batch:
 3. Commit the group's offsets last.
 
 The verifier runs your file, kills it in the middle at crash_point("before_commit"), and runs it again.
-Every part of this is in an exercise you have done: poison_message, dedupe_sink and window_sink.
+Each part has its own exercise: poison_message (stage 4), dedupe_sink (stage 7) and window_sink (stage 8).
+If you skipped one of them, do it first.
 
 Try it:  python -m lab run booking_pipeline --crash before_commit:3
          python -m lab again booking_pipeline

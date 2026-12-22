@@ -71,7 +71,7 @@ cd ~/learn_streaming
 source .venv/bin/activate
 ```
 
-1. Press `l` in the course tab to read the lesson in your browser.
+1. Press `l`, then **Enter**, in the course tab to read the lesson in your browser. Every course key needs **Enter** after it.
 2. Open the exercise file in your editor. The task is at the top of the file.
 3. Write your code, save, and try it in the second tab. This gives the exercise fresh topics and runs your file:
 
@@ -100,7 +100,7 @@ python -m lab run first_producer
 | `r` | Start over from the first item |
 | `q` | Quit |
 
-A quiz follows each stage.
+A quiz follows each stage. Type the letter of your answer, then **Enter**. **Enter** alone skips the question, and skipped questions are not in the score.
 
 | Command | What it does |
 | --- | --- |

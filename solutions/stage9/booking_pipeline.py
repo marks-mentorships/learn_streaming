@@ -12,7 +12,8 @@ and three cannot be decoded. For each batch:
 3. Commit the group's offsets last.
 
 The verifier runs your file, kills it in the middle at crash_point("before_commit"), and runs it again.
-Every part of this is in an exercise you have done: poison_message, dedupe_sink and window_sink.
+Each part has its own exercise: poison_message (stage 4), dedupe_sink (stage 7) and window_sink (stage 8).
+If you skipped one of them, do it first.
 
 Try it:  python -m lab run booking_pipeline --crash before_commit:3
          python -m lab again booking_pipeline

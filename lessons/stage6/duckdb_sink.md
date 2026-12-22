@@ -60,7 +60,7 @@ one transaction:         0.44 s
 and executemany:         0.21 s
 ```
 
-Your times will differ from run to run.
+Your times will differ from run to run. If your computer is busy, the first two can even swap places. Then run it again.
 
 - The second way commits once, not 2000 times.
 - The third way also replaces 2000 `execute` calls with one `executemany` call. In this test that saves the most.

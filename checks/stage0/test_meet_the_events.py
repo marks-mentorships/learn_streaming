@@ -2,7 +2,7 @@ from exercises.stage0 import meet_the_events as answers
 
 
 def test_lines():
-    assert answers.LINES == 392, "count every line: python -m lab events | wc -l"
+    assert answers.LINES == 392, "LINES is not the number of lines the command prints. Repeated events count too"
 
 
 def test_unique_events():
@@ -14,4 +14,4 @@ def test_happened_field():
 
 
 def test_first_to_arrive():
-    assert answers.FIRST_TO_ARRIVE == "evt-0002", "read the first line of the output"
+    assert answers.FIRST_TO_ARRIVE == "evt-0002", "FIRST_TO_ARRIVE is not the event_id with the earliest received_at"

@@ -138,17 +138,32 @@ measure-lag  3          -               0                 93              93
 <li><code>end</code>: skip what is waiting.</li>
 <li>A number: a unix time in seconds (milliseconds work too).</li>
 </ul>
-<p>The group must have <strong>no running members</strong>. Here <code>demo-auto</code> was first moved to the start. Then <code>./rpk group seek demo-auto --to end</code> ran while a consumer of the group was running. The broker refuses:</p>
-<pre><code class="language-text">TOPIC         PARTITION  PRIOR-OFFSET  CURRENT-OFFSET  ERROR
-demo-letters  0          0             10              INVALID_OPERATION: seeking a non-empty group is not allowed.
+<p>The group must have <strong>no running members</strong>. See what happens when it has one. Save this as <code>demo_member.py</code>. It joins <code>demo-auto</code> and stays until you press Enter:</p>
+<pre><code class="language-python">from confluent_kafka import Consumer
+
+from lab import BOOTSTRAP
+
+consumer = Consumer({&quot;bootstrap.servers&quot;: BOOTSTRAP, &quot;group.id&quot;: &quot;demo-auto&quot;, &quot;session.timeout.ms&quot;: 6000})
+consumer.subscribe([&quot;demo-letters&quot;])
+while not consumer.assignment():  # joining a group happens inside poll()
+    consumer.poll(0.1)
+input(&quot;In the group. Press Enter to leave.&quot;)
+consumer.close()
 </code></pre>
-<p>Read the <code>ERROR</code> column: nothing moved, and the command still exits with code 0. Stop the consumer and run the same command again:</p>
+<p>Run <code>python demo_member.py</code>. When it prints <code>In the group. Press Enter to leave.</code>, open another tab and try to move the bookmark:</p>
+<pre><code class="language-bash">./rpk group seek demo-auto --to start
+</code></pre>
+<p>The broker refuses:</p>
+<pre><code class="language-text">TOPIC         PARTITION  PRIOR-OFFSET  CURRENT-OFFSET  ERROR
+demo-letters  0          10            0               INVALID_OPERATION: seeking a non-empty group is not allowed.
+</code></pre>
+<p>Read the <code>ERROR</code> column: nothing moved, and the command still exits with code 0. Go back to the program and press Enter. Then run the same <code>seek</code> again:</p>
 <pre><code class="language-text">TOPIC         PARTITION  PRIOR-OFFSET  CURRENT-OFFSET
-demo-letters  0          0             10
+demo-letters  0          10            0
 </code></pre>
 <p>A rewind means handling messages twice. Your sink must cope with that. Stage 7 shows how.</p>
 <h2>Clean up</h2>
-<pre><code class="language-bash">rm demo_auto.py demo_manual.py
+<pre><code class="language-bash">rm demo_auto.py demo_manual.py demo_member.py
 ./rpk group delete demo-auto demo-manual
 ./rpk topic delete demo-letters
 </code></pre>

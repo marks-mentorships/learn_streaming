@@ -7,8 +7,10 @@
 --
 -- 1. booking_status: one row per booking, with the newest event by event_time.
 --    Columns: booking_id, city, amount, status (the event_type), updated_at (the event_time)
--- 2. city_revenue: the paid revenue per city. Count each event once, although some were stored twice.
+-- 2. city_revenue: the paid revenue per city: the sum of amount over the booking_paid events.
+--    Count each event once, although some were stored twice.
 --    Columns: city, revenue
+--    (No booking in this data is both paid and cancelled. In real data, ask if a refund must be taken off.)
 --
 -- Try it:  python -m lab run latest_status
 -- Look:    python -c "import duckdb; print(duckdb.connect('data/latest_status.duckdb').sql('FROM city_revenue'))"

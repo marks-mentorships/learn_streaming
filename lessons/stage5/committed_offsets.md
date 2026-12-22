@@ -169,18 +169,39 @@ You fixed a bug and want to handle old messages again. The messages are still in
 - `end`: skip what is waiting.
 - A number: a unix time in seconds (milliseconds work too).
 
-The group must have **no running members**. Here `demo-auto` was first moved to the start. Then `./rpk group seek demo-auto --to end` ran while a consumer of the group was running. The broker refuses:
+The group must have **no running members**. See what happens when it has one. Save this as `demo_member.py`. It joins `demo-auto` and stays until you press Enter:
+
+```python
+from confluent_kafka import Consumer
+
+from lab import BOOTSTRAP
+
+consumer = Consumer({"bootstrap.servers": BOOTSTRAP, "group.id": "demo-auto", "session.timeout.ms": 6000})
+consumer.subscribe(["demo-letters"])
+while not consumer.assignment():  # joining a group happens inside poll()
+    consumer.poll(0.1)
+input("In the group. Press Enter to leave.")
+consumer.close()
+```
+
+Run `python demo_member.py`. When it prints `In the group. Press Enter to leave.`, open another tab and try to move the bookmark:
+
+```bash
+./rpk group seek demo-auto --to start
+```
+
+The broker refuses:
 
 ```text
 TOPIC         PARTITION  PRIOR-OFFSET  CURRENT-OFFSET  ERROR
-demo-letters  0          0             10              INVALID_OPERATION: seeking a non-empty group is not allowed.
+demo-letters  0          10            0               INVALID_OPERATION: seeking a non-empty group is not allowed.
 ```
 
-Read the `ERROR` column: nothing moved, and the command still exits with code 0. Stop the consumer and run the same command again:
+Read the `ERROR` column: nothing moved, and the command still exits with code 0. Go back to the program and press Enter. Then run the same `seek` again:
 
 ```text
 TOPIC         PARTITION  PRIOR-OFFSET  CURRENT-OFFSET
-demo-letters  0          0             10
+demo-letters  0          10            0
 ```
 
 A rewind means handling messages twice. Your sink must cope with that. Stage 7 shows how.
@@ -188,7 +209,7 @@ A rewind means handling messages twice. Your sink must cope with that. Stage 7 s
 ## Clean up
 
 ```bash
-rm demo_auto.py demo_manual.py
+rm demo_auto.py demo_manual.py demo_member.py
 ./rpk group delete demo-auto demo-manual
 ./rpk topic delete demo-letters
 ```

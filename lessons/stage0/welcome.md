@@ -81,6 +81,8 @@ Not in this course: Flink, Kafka Connect, Schema Registry, and running a real cl
 
 You use two terminal tabs. The course runs in the first tab. You work in the second.
 
+In the course tab, type a key and then press **Enter**. When a lesson says "press `n`", it means `n` and then **Enter**.
+
 | Key in the course tab | What it does |
 | --- | --- |
 | `l` | Open the lesson in your browser |
@@ -89,11 +91,13 @@ You use two terminal tabs. The course runs in the first tab. You work in the sec
 | `n` | Next item |
 | `x` | Reset the exercise file |
 
+Each stage ends with a quiz. Type the letter of your answer, then **Enter**. **Enter** alone skips the question, and skipped questions are not in the score.
+
 In the second tab, `python -m lab run <exercise>` runs your file the way `v` does, without the checks, and shows what your program prints. It needs the broker, so you use it after the next lesson.
 
 ## Common mistakes
 
-- **Typing commands in the course tab.** The course tab takes only keys. Type commands in the second tab.
+- **Typing commands in the course tab.** The course tab takes only single keys, each followed by **Enter**. Type commands in the second tab.
 - **Forgetting the venv.** If `python -m lab` is not found, run the `cd` and `source` lines above.
 - **Reading the two times as one.** When something happened and when the server got it can be far apart.
 
