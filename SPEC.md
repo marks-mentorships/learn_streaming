@@ -319,7 +319,7 @@ Solution, as a change to the scaffold:
 
 **Diagram:** Three horizontal logs, partition 0, 1 and 2, with numbered boxes. An arrow labelled "next message: offset 34, the high watermark" after the last box of partition 0. Two readers under partition 1 at different offsets.
 
-**Worked example:** `python -m lab reset read_the_log`, then `./rpk topic describe read-the-log -p`. Real output: partitions 0, 1, 2 with high watermarks 34, 33, 33. Add them up: 100. Use partition 0, offset 3 as the example, not the ones the exercise asks for.
+**Worked example:** `python -m lab reset seek_replay`, then `./rpk topic describe seek-replay -p`. Real output: partitions 0, 1, 2 with high watermarks 125, 124, 124. Add them up: 373. Do not use the topic of read_the_log: its output holds the exercise's answers. Use partition 0, offset 3 as the example.
 
 #### `create_topic`: Create a topic with settings
 
@@ -452,7 +452,7 @@ Solution, as a change to the scaffold:
 
 **Type:** exercise, verifier `kafka`, lesson `retention`. **Goal:** Change a live topic, and create a compacted one.
 
-**Given:** topic-settings exists, with retention.ms=-1. (The lab creates its topics that way, so that old fixtures are never deleted.)
+**Given:** topic-settings exists, with retention.ms=-1 and 10 messages, so that a check can see when it was deleted and made again. (The lab creates its topics that way, so that old fixtures are never deleted.)
 
 Scaffold, `exercises/stage1/topic_settings.sh`:
 
@@ -463,7 +463,7 @@ Scaffold, `exercises/stage1/topic_settings.sh`:
 # Goal: two topics with two different memories.
 #
 # 1. topic-settings already exists. Change its retention.ms to 3 days (259200000)
-#    without deleting it. The command is `./rpk topic alter-config`.
+#    without deleting it: it holds messages. The command is `./rpk topic alter-config`.
 # 2. Create a second topic called topic-settings.latest that keeps the newest message per key.
 #    That is the setting cleanup.policy=compact.
 #
@@ -486,7 +486,7 @@ Solution, as a change to the scaffold:
 +./rpk topic create topic-settings.latest -c cleanup.policy=compact
 ```
 
-**Checks:** Runs the file after a reset. (1) retention.ms of topic-settings is 259200000. (2) topic-settings.latest exists and its cleanup.policy is compact.
+**Checks:** Runs the file after a reset. (1) retention.ms of topic-settings is 259200000. (2) topic-settings.latest exists and its cleanup.policy is compact. (3) topic-settings still holds its 10 messages.
 
 **The untouched scaffold fails because:** retention.ms is still -1 and the second topic does not exist.
 
@@ -517,7 +517,7 @@ Solution, as a change to the scaffold:
 **Sections:**
 
 - produce() is asynchronous: it puts the message in a queue in memory and returns at once. A background thread sends the queue in batches.
-- flush() waits for the queue to empty. A program that ends without it loses what is still in the queue. The client prints a warning ("Producer terminating with 50 messages ... still in queue"), but the exit code is 0.
+- flush() waits for the queue to empty. A program that ends without it can lose what is still in the queue (on a new topic it always did, on later runs often not). The client prints a warning ("Producer terminating with 50 messages ... still in queue"), but the exit code is 0.
 - Values are bytes: json.dumps(event).encode().
 - acks: the broker answers when the message is stored. The default of this client is acks=all. acks=0 does not wait for an answer.
 - Batches: linger.ms (default 5) is how long a message waits for company. compression.type (default none; lz4 and zstd are common) works per batch.
@@ -2047,7 +2047,7 @@ Solution, as a change to the scaffold:
  GROUP BY city;
 ```
 
-**Checks:** Runs the SQL file after a reset. (1) booking_status has 200 rows for 200 bookings. (2) Each status is the event_type with the newest event_time. (3) city_revenue equals the paid amount per city, each event once.
+**Checks:** Runs the SQL file after a reset. (1) booking_status has 200 rows for 200 bookings. (2) Each row is the newest event of the booking: status, updated_at, city and amount. (3) city_revenue equals the paid amount per city, each event once.
 
 **The untouched scaffold fails because:** booking_status has 392 rows, and city_revenue adds up every event type, repeats included.
 
@@ -2159,7 +2159,7 @@ Solution, as a change to the scaffold:
  
 ```
 
-**Checks:** Runs the file after a reset with a crash at the 2nd pass of crash_point("between"), then again without a reset. (1) raw_events holds all 373 different events (repeats are allowed). (2) The committed offset is 392.
+**Checks:** Runs the file after a reset with a crash at the 2nd pass of crash_point("between"), then again without a reset. (1) raw_events holds all 373 different events (repeats are allowed). (2) At the crash, more messages were written than committed. (3) The committed offset is 392.
 
 **The untouched scaffold fails because:** The second batch is committed but never written, so 96 events are missing.
 
@@ -2342,7 +2342,7 @@ Solution, as a change to the scaffold:
  
 ```
 
-**Checks:** Runs the file after a reset. (1) booking_status has 200 rows. (2) Each status is the event_type with the newest event_time.
+**Checks:** Runs the file after a reset. (1) booking_status has 200 rows. (2) Each status is the event_type with the newest event_time. (3) Each updated_at is that event_time.
 
 **The untouched scaffold fails because:** INSERT OR REPLACE keeps the last arrival, so those 6 bookings are wrong.
 
@@ -2367,7 +2367,7 @@ Goal: store the rows and the position in the same DuckDB transaction, so they ca
 
 This works when the table has no natural key. The bookmark lives in the table kafka_offsets, not in the
 consumer group. When the program starts, it reads kafka_offsets and assigns itself to those positions.
-A crash undoes both the rows and the bookmark, or neither.
+A crash undoes both the rows and the bookmark, or neither. Keep crash_point between BEGIN and COMMIT.
 
 What is given: the tables, and the loop that inserts the rows.
 Right now every start reads from offset 0, and every row is inserted again.
@@ -2429,7 +2429,7 @@ Solution, as a change to the scaffold:
  
 ```
 
-**Checks:** Runs the file after a reset with a crash at the 3rd pass of crash_point("after_rows"), then twice more without a reset. (1) Every message is in deliveries exactly once: 392 rows, all (partition, offset) pairs. (2) kafka_offsets holds the end of each partition.
+**Checks:** Runs the file after a reset with a crash at the 3rd pass of crash_point("after_rows"), then twice more without a reset. (1) Every message is in deliveries exactly once: 392 rows, all (partition, offset) pairs. (2) Right after the crash deliveries has 100 rows: the open batch was undone. (3) kafka_offsets holds the end of each partition.
 
 **The untouched scaffold fails because:** Every start reads from offset 0 and inserts everything again.
 
@@ -3013,7 +3013,7 @@ Solution, as a change to the scaffold:
 
 **Type:** exercise, verifier `kafka`, lesson `batch_or_stream`. **Goal:** Compare a streaming result with a batch recomputation in SQL.
 
-**Given:** A DuckDB file with raw_events (392 rows) and stream_revenue. Two faults are planted: the 09:30 window is 1,200,000 too low, and the 11:00 window is missing. The view batch_revenue is given.
+**Given:** A DuckDB file with raw_events (392 rows) and stream_revenue. Three faults are planted: the 09:30 window is 1,200,000 too low, the 11:00 window is missing, and there is a window 11:30 with 450,000 that the raw events do not have. The view batch_revenue is given.
 
 Scaffold, `exercises/stage9/reconcile.sql`:
 
@@ -3061,7 +3061,7 @@ Solution, as a change to the scaffold:
 +WHERE s.revenue IS DISTINCT FROM b.revenue;
 ```
 
-**Checks:** Runs the SQL file after a reset. (1) mismatches holds exactly the windows 09:30 and 11:00. (2) For 09:30 the batch is 1,200,000 above the stream. For 11:00 stream_revenue is NULL and batch_revenue is filled.
+**Checks:** Runs the SQL file after a reset. (1) mismatches holds exactly the windows 09:30, 11:00 and 11:30. (2) For 09:30 the batch is 1,200,000 above the stream. For 11:00 stream_revenue is NULL and batch_revenue is filled. For 11:30 batch_revenue is NULL.
 
 **The untouched scaffold fails because:** The view mismatches does not exist.
 
@@ -3186,7 +3186,7 @@ Solution, as a change to the scaffold:
  
 ```
 
-**Checks:** Runs the file after a reset with a crash at the 3rd pass of crash_point("before_commit"), then again without a reset. (1) events holds the 373 different events. (2) window_revenue equals the paid revenue per window. (3) The dlq holds the three bad values, each with an `error` header; repeats are allowed. (4) The committed offsets equal the ends of the partitions.
+**Checks:** Runs the file after a reset with a crash at the 3rd pass of crash_point("before_commit"), then again without a reset. (1) events holds the 373 different events. (2) window_revenue equals the paid revenue per window. (3) The dlq holds the three bad values, each with an `error` header; repeats are allowed. (4) At the crash, events held the 3rd batch and the group had committed only two. (5) The committed offsets equal the ends of the partitions.
 
 **The untouched scaffold fails because:** The loop writes nothing and commits nothing.
 

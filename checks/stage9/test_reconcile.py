@@ -8,9 +8,9 @@ def get_rows():
             check.query("reconcile", "SELECT window_start, stream_revenue, batch_revenue FROM mismatches")}
 
 
-def test_the_two_wrong_windows():
+def test_the_wrong_windows():
     rows = get_rows()
-    assert sorted(rows) == ["09:30", "11:00"], f"two windows do not agree. mismatches holds {sorted(rows)}"
+    assert sorted(rows) == ["09:30", "11:00", "11:30"], f"three windows do not agree. mismatches holds {sorted(rows)}"
 
 
 def test_the_numbers():
@@ -19,3 +19,4 @@ def test_the_numbers():
     assert batch - stream == 1_200_000, "for 09:30 the stream should be 1,200,000 below the batch"
     assert rows.get("11:00", (0, 0))[0] is None, "for 11:00 the stream has no row, so stream_revenue should be NULL"
     assert rows["11:00"][1], "for 11:00 batch_revenue should hold the batch number"
+    assert rows.get("11:30", (0, 0)) == (450_000, None), "for 11:30 only the stream has a row, so batch_revenue should be NULL"

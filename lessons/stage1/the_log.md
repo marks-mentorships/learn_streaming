@@ -19,24 +19,24 @@ The **offset** is the position of a message inside its partition. Offsets start 
 
 So one message has one address: **topic, partition, offset**. "Offset 3" alone is not an address, because every partition has its own offset 3.
 
-![Three logs: partition 0, 1 and 2 of the topic read-the-log, each with offsets counting from 0. An arrow points past the last message of partition 0: next message, offset 34, the high watermark. Two readers stand under partition 1 at different offsets.](../../images/stage1/the_log/three_logs.png)
+![Three logs: partition 0, 1 and 2 of the topic seek-replay, each with offsets counting from 0. An arrow points past the last message of partition 0: next message, offset 125, the high watermark. Two readers stand under partition 1 at different offsets.](../../images/stage1/the_log/three_logs.png)
 
 ## The high watermark
 
 The **high watermark** is the offset that the next message in a partition will get.
 
-Fill a topic with 100 booking events and look at it:
+Fill a topic with 373 booking events and look at it. (`seek_replay` is an exercise of Stage 4. Its topic is a good example.)
 
 ```bash
-python -m lab reset read_the_log
-./rpk topic describe read-the-log -p
+python -m lab reset seek_replay
+./rpk topic describe seek-replay -p
 ```
 
 ```text
 PARTITION  LEADER  EPOCH  REPLICAS  LOG-START-OFFSET  HIGH-WATERMARK
-0          0       1      [0]       0                 34
-1          0       1      [0]       0                 33
-2          0       1      [0]       0                 33
+0          0       1      [0]       0                 125
+1          0       1      [0]       0                 124
+2          0       1      [0]       0                 124
 ```
 
 Read one row at a time:
@@ -46,19 +46,19 @@ Read one row at a time:
 - `HIGH-WATERMARK` is the offset of the next message. It is in the last column.
 - `LEADER`, `EPOCH` and `REPLICAS` are about copies on several brokers. You run one broker, so ignore them.
 
-Partition 0 holds offsets 0 to 33. Its next message gets offset 34. The topic holds 34 + 33 + 33 = 100 messages. (Subtract `LOG-START-OFFSET` when it is not 0.)
+Partition 0 holds offsets 0 to 124. Its next message gets offset 125. The topic holds 125 + 124 + 124 = 373 messages. (Subtract `LOG-START-OFFSET` when it is not 0.)
 
 ## Reading moves the reader, not the log
 
 Read the message at partition 0, offset 3:
 
 ```bash
-./rpk topic consume read-the-log -p 0 -o 3 -n 1
+./rpk topic consume seek-replay -p 0 -o 3 -n 1
 ```
 
 ```text
 {
-  "topic": "read-the-log",
+  "topic": "seek-replay",
   "value": "{\"event_id\": \"evt-0011\", \"event_type\": \"booking_paid\", \"booking_id\": 1116, \"user_id\": 3, \"listing_id\": 40, \"city\": \"Hanoi\", \"amount\": 1050000, \"event_time\": \"2026-03-02T09:08:33Z\", \"received_at\": \"2026-03-02T09:08:33Z\"}",
   "timestamp": 1797945474364,
   "partition": 0,
@@ -70,7 +70,7 @@ Read the message at partition 0, offset 3:
 
 Run the same command again. You get the same message, and the high watermarks do not move.
 
-In a **queue**, a message is gone once somebody takes it. In a log it stays. Each reader only keeps its own place. In the picture, a revenue table is at offset 2 while an alert program is at offset 31.
+In a **queue**, a message is gone once somebody takes it. In a log it stays. Each reader only keeps its own place. In the picture, a revenue table is at offset 2 while an alert program is at offset 122.
 
 ## What is in a message
 
@@ -146,7 +146,7 @@ Produced to partition 0 at offset 1 with timestamp 1797945478214.
 `-f` sets your own output format: `%p` is the partition, `%o` the offset, `%v` the value, and `\n` starts a new line.
 
 ```bash
-./rpk topic consume read-the-log -p 0 -o 3 -n 2 -f '%p %o %v\n'
+./rpk topic consume seek-replay -p 0 -o 3 -n 2 -f '%p %o %v\n'
 ```
 
 ```text
@@ -165,6 +165,6 @@ Produced to partition 0 at offset 1 with timestamp 1797945478214.
 - **Running `consume` with no end and thinking it hangs.** It is waiting for the next message. Press Ctrl + C.
 - **Giving an offset without a partition.** Offset 3 exists in every partition. Use `-p` too.
 - **Thinking a read removes the message.** It does not. The next reader gets it too.
-- **Reading the high watermark as the last offset.** A high watermark of 34 means the last offset is 33.
+- **Reading the high watermark as the last offset.** A high watermark of 125 means the last offset is 124.
 
 Press `n` and do the exercise.

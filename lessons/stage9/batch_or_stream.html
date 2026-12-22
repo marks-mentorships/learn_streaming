@@ -109,6 +109,9 @@ ORDER BY city
 └─────────┴───────┴─────────┴───────────┴─────────────┘
 </code></pre>
 <p>Look at <code>Hanoi</code> and <code>Hue</code>. Each is on one side only, and <code>not_equal</code> is <code>NULL</code>. <code>WHERE</code> keeps only rows that are true, so <code>WHERE a.bookings &lt;&gt; r.bookings</code> would hide both. <code>IS DISTINCT FROM</code> keeps them.</p>
+<p>Delete the file:</p>
+<pre><code class="language-bash">rm demo_join.py
+</code></pre>
 <h2>Common mistakes</h2>
 <ul>
 <li><strong>Taking &ldquo;real time&rdquo; as a deadline.</strong> Ask who acts, and how soon.</li>

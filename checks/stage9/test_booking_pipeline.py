@@ -9,7 +9,10 @@ ID = "booking_pipeline"
 @check.once
 def get_ran():
     check.run(ID, crash="before_commit:3")
+    stored = check.query(ID, "SELECT count(*) FROM events")[0][0]
+    bookmark = sum(broker.committed("booking-pipeline").values())
     check.run(ID, fresh=False)
+    return stored, bookmark
 
 
 def test_events_are_stored_once():
@@ -35,6 +38,12 @@ def test_dead_letter_queue():
     dlq = broker.records("booking-pipeline.dlq")
     assert {m.value() for m in dlq} == set(BAD_BYTES), f"booking-pipeline.dlq should hold the 3 bad messages, it holds {len(dlq)} (a repeat after the crash is fine)"
     assert all(dict(m.headers() or []).get("error") for m in dlq), "each message in the dlq needs a header called error"
+
+
+def test_the_bookmark_moves_last():
+    stored, bookmark = get_ran()
+    assert stored > 100, f"at the crash in the 3rd batch, events held only {stored} rows. Write to DuckDB before crash_point"
+    assert bookmark == 100, f"at the crash in the 3rd batch, 2 batches (100 messages) should be committed, found {bookmark}"
 
 
 def test_offsets_are_committed():

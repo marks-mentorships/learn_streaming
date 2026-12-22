@@ -24,17 +24,17 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p>A topic is cut into <strong>partitions</strong>. Each partition is its own log.</p>
 <p>The <strong>offset</strong> is the position of a message inside its partition. Offsets start at 0 in every partition and are never used twice.</p>
 <p>So one message has one address: <strong>topic, partition, offset</strong>. &ldquo;Offset 3&rdquo; alone is not an address, because every partition has its own offset 3.</p>
-<p><img alt="Three logs: partition 0, 1 and 2 of the topic read-the-log, each with offsets counting from 0. An arrow points past the last message of partition 0: next message, offset 34, the high watermark. Two readers stand under partition 1 at different offsets." src="../../images/stage1/the_log/three_logs.png" /></p>
+<p><img alt="Three logs: partition 0, 1 and 2 of the topic seek-replay, each with offsets counting from 0. An arrow points past the last message of partition 0: next message, offset 125, the high watermark. Two readers stand under partition 1 at different offsets." src="../../images/stage1/the_log/three_logs.png" /></p>
 <h2>The high watermark</h2>
 <p>The <strong>high watermark</strong> is the offset that the next message in a partition will get.</p>
-<p>Fill a topic with 100 booking events and look at it:</p>
-<pre><code class="language-bash">python -m lab reset read_the_log
-./rpk topic describe read-the-log -p
+<p>Fill a topic with 373 booking events and look at it. (<code>seek_replay</code> is an exercise of Stage 4. Its topic is a good example.)</p>
+<pre><code class="language-bash">python -m lab reset seek_replay
+./rpk topic describe seek-replay -p
 </code></pre>
 <pre><code class="language-text">PARTITION  LEADER  EPOCH  REPLICAS  LOG-START-OFFSET  HIGH-WATERMARK
-0          0       1      [0]       0                 34
-1          0       1      [0]       0                 33
-2          0       1      [0]       0                 33
+0          0       1      [0]       0                 125
+1          0       1      [0]       0                 124
+2          0       1      [0]       0                 124
 </code></pre>
 <p>Read one row at a time:</p>
 <ul>
@@ -43,13 +43,13 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <li><code>HIGH-WATERMARK</code> is the offset of the next message. It is in the last column.</li>
 <li><code>LEADER</code>, <code>EPOCH</code> and <code>REPLICAS</code> are about copies on several brokers. You run one broker, so ignore them.</li>
 </ul>
-<p>Partition 0 holds offsets 0 to 33. Its next message gets offset 34. The topic holds 34 + 33 + 33 = 100 messages. (Subtract <code>LOG-START-OFFSET</code> when it is not 0.)</p>
+<p>Partition 0 holds offsets 0 to 124. Its next message gets offset 125. The topic holds 125 + 124 + 124 = 373 messages. (Subtract <code>LOG-START-OFFSET</code> when it is not 0.)</p>
 <h2>Reading moves the reader, not the log</h2>
 <p>Read the message at partition 0, offset 3:</p>
-<pre><code class="language-bash">./rpk topic consume read-the-log -p 0 -o 3 -n 1
+<pre><code class="language-bash">./rpk topic consume seek-replay -p 0 -o 3 -n 1
 </code></pre>
 <pre><code class="language-text">{
-  &quot;topic&quot;: &quot;read-the-log&quot;,
+  &quot;topic&quot;: &quot;seek-replay&quot;,
   &quot;value&quot;: &quot;{\&quot;event_id\&quot;: \&quot;evt-0011\&quot;, \&quot;event_type\&quot;: \&quot;booking_paid\&quot;, \&quot;booking_id\&quot;: 1116, \&quot;user_id\&quot;: 3, \&quot;listing_id\&quot;: 40, \&quot;city\&quot;: \&quot;Hanoi\&quot;, \&quot;amount\&quot;: 1050000, \&quot;event_time\&quot;: \&quot;2026-03-02T09:08:33Z\&quot;, \&quot;received_at\&quot;: \&quot;2026-03-02T09:08:33Z\&quot;}&quot;,
   &quot;timestamp&quot;: 1797945474364,
   &quot;partition&quot;: 0,
@@ -58,7 +58,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </code></pre>
 <p><code>-p</code> picks the partition, <code>-o</code> the offset to start at, and <code>-n</code> how many messages to read. Your <code>timestamp</code> will differ.</p>
 <p>Run the same command again. You get the same message, and the high watermarks do not move.</p>
-<p>In a <strong>queue</strong>, a message is gone once somebody takes it. In a log it stays. Each reader only keeps its own place. In the picture, a revenue table is at offset 2 while an alert program is at offset 31.</p>
+<p>In a <strong>queue</strong>, a message is gone once somebody takes it. In a log it stays. Each reader only keeps its own place. In the picture, a revenue table is at offset 2 while an alert program is at offset 122.</p>
 <h2>What is in a message</h2>
 <table>
 <thead>
@@ -133,7 +133,7 @@ Produced to partition 0 at offset 1 with timestamp 1797945478214.
 </code></pre>
 <h2>Shorter output, and when consume stops</h2>
 <p><code>-f</code> sets your own output format: <code>%p</code> is the partition, <code>%o</code> the offset, <code>%v</code> the value, and <code>\n</code> starts a new line.</p>
-<pre><code class="language-bash">./rpk topic consume read-the-log -p 0 -o 3 -n 2 -f '%p %o %v\n'
+<pre><code class="language-bash">./rpk topic consume seek-replay -p 0 -o 3 -n 2 -f '%p %o %v\n'
 </code></pre>
 <pre><code class="language-text">0 3 {&quot;event_id&quot;: &quot;evt-0011&quot;, &quot;event_type&quot;: &quot;booking_paid&quot;, &quot;booking_id&quot;: 1116, &quot;user_id&quot;: 3, &quot;listing_id&quot;: 40, &quot;city&quot;: &quot;Hanoi&quot;, &quot;amount&quot;: 1050000, &quot;event_time&quot;: &quot;2026-03-02T09:08:33Z&quot;, &quot;received_at&quot;: &quot;2026-03-02T09:08:33Z&quot;}
 0 4 {&quot;event_id&quot;: &quot;evt-0016&quot;, &quot;event_type&quot;: &quot;booking_created&quot;, &quot;booking_id&quot;: 1075, &quot;user_id&quot;: 72, &quot;listing_id&quot;: 25, &quot;city&quot;: &quot;Hoi An&quot;, &quot;amount&quot;: 1600000, &quot;event_time&quot;: &quot;2026-03-02T09:10:59Z&quot;, &quot;received_at&quot;: &quot;2026-03-02T09:10:59Z&quot;}
@@ -149,7 +149,7 @@ Produced to partition 0 at offset 1 with timestamp 1797945478214.
 <li><strong>Running <code>consume</code> with no end and thinking it hangs.</strong> It is waiting for the next message. Press Ctrl + C.</li>
 <li><strong>Giving an offset without a partition.</strong> Offset 3 exists in every partition. Use <code>-p</code> too.</li>
 <li><strong>Thinking a read removes the message.</strong> It does not. The next reader gets it too.</li>
-<li><strong>Reading the high watermark as the last offset.</strong> A high watermark of 34 means the last offset is 33.</li>
+<li><strong>Reading the high watermark as the last offset.</strong> A high watermark of 125 means the last offset is 124.</li>
 </ul>
 <p>Press <code>n</code> and do the exercise.</p>
 </body>

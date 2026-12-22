@@ -45,9 +45,7 @@ The events are right every time. The DLQ can get a message twice. That is fine: 
 
 ## What to watch
 
-**Lag per partition.** Here 3 messages arrived and no consumer was running:
-
-The output below comes from that demo. After the exercise, run the same command on your own group: `./rpk group describe booking-pipeline`.
+**Lag per partition.** This output comes from the demo above. 3 more messages arrived while no consumer was running. After the exercise, run the same command on your own group: `./rpk group describe booking-pipeline`.
 
 ```bash
 ./rpk group describe demo-pipeline

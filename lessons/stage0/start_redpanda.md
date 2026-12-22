@@ -151,6 +151,7 @@ None of them changes your file. Pressing `v` also starts with a reset when the e
 - **The broker is not running.** `v` says: `Redpanda is not answering on 127.0.0.1:19092. Start it: docker compose up -d --wait`.
 - **Creating a topic twice.** `./rpk topic create` says `TOPIC_ALREADY_EXISTS`. A script with `set -e` stops there. `python -m lab run` resets first, so use it instead of `again`.
 - **A wrong topic name.** The broker does not create topics by itself. `rpk topic produce` says `UNKNOWN_TOPIC_OR_PARTITION`.
+- **Input without a line end.** `printf hello | ./rpk topic produce ...` sends nothing. It prints `record read error: unexpected EOF` and still exits with code 0. `echo` adds the line end for you.
 - **The terminal says it cannot find `./rpk`.** You are not in the course folder.
 
 Press `n` and do the exercise.

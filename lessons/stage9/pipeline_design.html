@@ -92,8 +92,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </table>
 <p>The events are right every time. The DLQ can get a message twice. That is fine: it is <strong>at least once</strong>, and people read it.</p>
 <h2>What to watch</h2>
-<p><strong>Lag per partition.</strong> Here 3 messages arrived and no consumer was running:</p>
-<p>The output below comes from that demo. After the exercise, run the same command on your own group: <code>./rpk group describe booking-pipeline</code>.</p>
+<p><strong>Lag per partition.</strong> This output comes from the demo above. 3 more messages arrived while no consumer was running. After the exercise, run the same command on your own group: <code>./rpk group describe booking-pipeline</code>.</p>
 <pre><code class="language-bash">./rpk group describe demo-pipeline
 </code></pre>
 <pre><code class="language-text">GROUP                  demo-pipeline

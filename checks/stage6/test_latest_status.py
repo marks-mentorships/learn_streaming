@@ -1,4 +1,5 @@
 from collections import Counter
+from datetime import datetime
 
 from lab import booking_events, check
 
@@ -18,10 +19,11 @@ def test_one_row_per_booking():
 
 def test_status_is_the_newest():
     get_ran()
-    want = {e["booking_id"]: e["event_type"] for e in sorted(CLEAN, key=lambda e: e["event_time"])}
-    got = dict(check.query("latest_status", "SELECT booking_id, status FROM booking_status"))
-    wrong = sorted(b for b in want if got.get(b) != want[b])
-    assert not wrong, f"the status is wrong for {len(wrong)} bookings, for example {wrong[0]}"
+    want = {e["booking_id"]: (e["event_type"], datetime.fromisoformat(e["event_time"]).replace(tzinfo=None), e["city"], e["amount"])
+            for e in sorted(CLEAN, key=lambda e: e["event_time"])}
+    got = {b: rest for b, *rest in check.query("latest_status", "SELECT booking_id, status, updated_at, city, amount FROM booking_status")}
+    wrong = sorted(b for b in want if tuple(got.get(b, ())) != want[b])
+    assert not wrong, f"booking_status does not hold the newest event for {len(wrong)} bookings, for example {wrong[0]}"
 
 
 def test_revenue_counts_each_payment_once():

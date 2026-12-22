@@ -4,7 +4,7 @@
 # Goal: two topics with two different memories.
 #
 # 1. topic-settings already exists. Change its retention.ms to 3 days (259200000)
-#    without deleting it. The command is `./rpk topic alter-config`.
+#    without deleting it: it holds messages. The command is `./rpk topic alter-config`.
 # 2. Create a second topic called topic-settings.latest that keeps the newest message per key.
 #    That is the setting cleanup.policy=compact.
 #

@@ -109,6 +109,8 @@ read_uncommitted ['room 1 booked', 'room 2 booked']
 <pre><code class="language-text">This instance has been fenced by a newer instance
 </code></pre>
 <p>So a half-dead program cannot finish its work next to the new one.</p>
+<h2>Offsets can be part of it</h2>
+<p>A program that reads one topic and writes another can put its consumer offsets in the same transaction, with <code>producer.send_offsets_to_transaction()</code>. Then the output and the bookmark change together. This is what &ldquo;exactly once&rdquo; means inside Kafka. The exercise does not need it.</p>
 <h2>Where it stops</h2>
 <p>A Kafka transaction ends at the edge of Kafka. A row in DuckDB, an email or a card payment is not part of it. If the transaction aborts, a sent email stays sent. For a table outside Kafka you need an idempotent sink.</p>
 <p>So a common recipe for analytics pipelines is <strong>at-least-once delivery plus an idempotent sink</strong>.</p>

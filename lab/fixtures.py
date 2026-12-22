@@ -11,6 +11,7 @@ from lab.events import BAD_BYTES, booking_events, raw_booking_messages
 
 CLEAN = booking_events(duplicates=False)
 ALL = booking_events()
+SETTINGS_MESSAGES = 10
 
 
 def _ms(iso: str) -> int:
@@ -29,6 +30,7 @@ def _read_the_log(t):
 
 def _topic_settings(t):
     create(t, 1)
+    send(t, values(CLEAN[:SETTINGS_MESSAGES]))  # gone if the learner deletes the topic to change it
 
 
 def _first_producer(t):
@@ -153,6 +155,7 @@ def _reconcile(t):
         WHERE event_type = 'booking_paid' GROUP BY 1""")
     con.execute("UPDATE stream_revenue SET revenue = revenue - 1200000 WHERE window_start = '2026-03-02 09:30:00'")
     con.execute("DELETE FROM stream_revenue WHERE window_start = '2026-03-02 11:00:00'")
+    con.execute("INSERT INTO stream_revenue VALUES ('2026-03-02 11:30:00', 450000)")
     con.close()
 
 

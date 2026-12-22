@@ -4,7 +4,7 @@ Goal: store the rows and the position in the same DuckDB transaction, so they ca
 
 This works when the table has no natural key. The bookmark lives in the table kafka_offsets, not in the
 consumer group. When the program starts, it reads kafka_offsets and assigns itself to those positions.
-A crash undoes both the rows and the bookmark, or neither.
+A crash undoes both the rows and the bookmark, or neither. Keep crash_point between BEGIN and COMMIT.
 
 What is given: the tables, and the loop that inserts the rows.
 Right now every start reads from offset 0, and every row is inserted again.

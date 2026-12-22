@@ -122,6 +122,8 @@ The position to save is the **next** offset to read: the last message's offset +
 
 The consumer group is no longer the bookmark. Your table is.
 
+Delete your file: `rm demo.py`.
+
 ## Which one when
 
 | Pattern | Use it for | Rewind (read old messages again) | Repeats that are already in the topic |

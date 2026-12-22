@@ -120,6 +120,10 @@ This instance has been fenced by a newer instance
 
 So a half-dead program cannot finish its work next to the new one.
 
+## Offsets can be part of it
+
+A program that reads one topic and writes another can put its consumer offsets in the same transaction, with `producer.send_offsets_to_transaction()`. Then the output and the bookmark change together. This is what "exactly once" means inside Kafka. The exercise does not need it.
+
 ## Where it stops
 
 A Kafka transaction ends at the edge of Kafka. A row in DuckDB, an email or a card payment is not part of it. If the transaction aborts, a sent email stays sent. For a table outside Kafka you need an idempotent sink.

@@ -29,7 +29,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <li><code>.encode()</code> makes that string bytes.</li>
 </ul>
 <p>If you pass the dict itself, you get <code>TypeError: a bytes-like object is required, not 'dict'</code>.</p>
-<h2>Without flush() you lose messages</h2>
+<h2>Without flush() you can lose messages</h2>
 <p>Create a demo topic:</p>
 <pre><code class="language-bash">./rpk topic create demo-send
 </code></pre>
@@ -57,13 +57,17 @@ print(&quot;done&quot;)
 0          0       1      [0]       0                 0
 </code></pre>
 <p>A high watermark of 0 means the topic is empty.</p>
+<p>This is a race. Run the program again and the background thread may be quick enough to send some or all of the messages, although the warning still appears. So the bug can hide for weeks. Never rely on it.</p>
 <p>Now add one line before <code>print("done")</code>:</p>
 <pre><code class="language-python">producer.flush()
 </code></pre>
-<p><code>flush()</code> waits until the queue is empty: every message is stored, or has failed. Run the program again, then read the topic:</p>
-<pre><code class="language-bash">python demo_send.py
+<p><code>flush()</code> waits until the queue is empty: every message is stored, or has failed. Start with an empty topic, run the program, then read the topic:</p>
+<pre><code class="language-bash">./rpk topic delete demo-send
+./rpk topic create demo-send
+python demo_send.py
 ./rpk topic consume demo-send -o :end
 </code></pre>
+<p>The last two commands print:</p>
 <pre><code class="language-text">done
 {
   &quot;topic&quot;: &quot;demo-send&quot;,
@@ -170,7 +174,7 @@ rm demo_send.py
 </code></pre>
 <h2>Common mistakes</h2>
 <ul>
-<li><strong>No <code>flush()</code> at the end.</strong> The program exits 0 and the messages are lost.</li>
+<li><strong>No <code>flush()</code> at the end.</strong> The program exits 0 and messages can be lost.</li>
 <li><strong>No delivery callback.</strong> A refused message disappears without a word.</li>
 <li><strong>Writing <code>on_delivery=on_delivery()</code>.</strong> That calls the function right away. Pass the name only.</li>
 <li><strong>Passing a dict as the value.</strong> Use <code>json.dumps(event).encode()</code>.</li>

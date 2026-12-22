@@ -1,4 +1,5 @@
 from lab import broker, check
+from lab.fixtures import SETTINGS_MESSAGES
 
 
 @check.once
@@ -10,6 +11,12 @@ def test_retention_is_three_days():
     get_ran()
     got = broker.topic_config("topic-settings")["retention.ms"]
     assert got == "259200000", f"retention.ms on topic-settings should be 259200000, found {got}"
+
+
+def test_messages_are_still_there():
+    get_ran()
+    got = len(broker.records("topic-settings"))
+    assert got == SETTINGS_MESSAGES, f"topic-settings held {SETTINGS_MESSAGES} messages and now holds {got}. Change the topic, do not make it again"
 
 
 def test_latest_topic_is_compacted():

@@ -29,7 +29,7 @@ value = json.dumps(event).encode()
 
 If you pass the dict itself, you get `TypeError: a bytes-like object is required, not 'dict'`.
 
-## Without flush() you lose messages
+## Without flush() you can lose messages
 
 Create a demo topic:
 
@@ -76,18 +76,24 @@ PARTITION  LEADER  EPOCH  REPLICAS  LOG-START-OFFSET  HIGH-WATERMARK
 
 A high watermark of 0 means the topic is empty.
 
+This is a race. Run the program again and the background thread may be quick enough to send some or all of the messages, although the warning still appears. So the bug can hide for weeks. Never rely on it.
+
 Now add one line before `print("done")`:
 
 ```python
 producer.flush()
 ```
 
-`flush()` waits until the queue is empty: every message is stored, or has failed. Run the program again, then read the topic:
+`flush()` waits until the queue is empty: every message is stored, or has failed. Start with an empty topic, run the program, then read the topic:
 
 ```bash
+./rpk topic delete demo-send
+./rpk topic create demo-send
 python demo_send.py
 ./rpk topic consume demo-send -o :end
 ```
+
+The last two commands print:
 
 ```text
 done
@@ -195,7 +201,7 @@ rm demo_send.py
 
 ## Common mistakes
 
-- **No `flush()` at the end.** The program exits 0 and the messages are lost.
+- **No `flush()` at the end.** The program exits 0 and messages can be lost.
 - **No delivery callback.** A refused message disappears without a word.
 - **Writing `on_delivery=on_delivery()`.** That calls the function right away. Pass the name only.
 - **Passing a dict as the value.** Use `json.dumps(event).encode()`.

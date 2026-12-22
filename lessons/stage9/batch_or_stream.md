@@ -105,6 +105,12 @@ python demo_join.py
 
 Look at `Hanoi` and `Hue`. Each is on one side only, and `not_equal` is `NULL`. `WHERE` keeps only rows that are true, so `WHERE a.bookings <> r.bookings` would hide both. `IS DISTINCT FROM` keeps them.
 
+Delete the file:
+
+```bash
+rm demo_join.py
+```
+
 ## Common mistakes
 
 - **Taking "real time" as a deadline.** Ask who acts, and how soon.
