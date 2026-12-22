@@ -36,7 +36,7 @@ Left out on purpose: Flink, Spark Streaming, Kafka Connect, Debezium, Schema Reg
 | `duckdb` | `==2.0.1` | The sink. The same version as learn_sql. |
 | Python | `>=3.11` | The exercises use `datetime.fromisoformat` with a trailing `Z`, which needs 3.11. |
 
-The versions were looked up on Docker Hub and PyPI on 2026-12-22, then installed and run on macOS arm64. The exercise tests ran on Python 3.12 and 3.14. The generator gave identical data on Python 3.11, 3.12, 3.13, 3.14 and 3.15. **Not tried:** Windows with WSL, Linux, and the x86_64 image.
+The versions were looked up on Docker Hub and PyPI on 2026-12-22, then installed and run on macOS arm64. The exercise tests ran on Python 3.12 and 3.14. The generator gave identical data on Python 3.11, 3.12, 3.13, 3.14 and 3.15. They also passed on Python 3.11 in a Linux arm64 container (Debian 12) against the same broker. **Not tried:** Windows with WSL, and the x86_64 image.
 
 The client's defaults that the lessons quote come from the CONFIGURATION.md of librdkafka v2.16.0: `linger.ms` 5, `acks` -1 (all), `enable.idempotence` false, `partitioner` consistent_random, `auto.offset.reset` largest, `enable.auto.commit` true every 5000 ms, `session.timeout.ms` 45000, `max.poll.interval.ms` 300000, `isolation.level` read_committed, `queue.buffering.max.messages` 100000, `partition.assignment.strategy` range,roundrobin. Other Kafka clients have other defaults, so do not write "Kafka's default" for these.
 
