@@ -1,0 +1,113 @@
+topic: stage1
+questions:
+  - id: stage1_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A topic has 3 new partitions. You send one message to each. Which offsets do the three messages get?"
+    options:
+      a: "0 in each partition"
+      b: "0, 1 and 2, one per partition"
+      c: "1 in each partition"
+      d: "Three random numbers that are unique"
+    answer: a
+    explanation: |
+      An offset is the position of a message inside its own partition. Every partition is its own log and starts at 0.
+    related_item: the_log
+
+  - id: stage1_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "`describe -p` shows a high watermark of 40 for a partition with log start offset 0. What does it mean?"
+    options:
+      a: "The last message there has offset 40"
+      b: "The next message will get offset 40"
+      c: "The readers have reached offset 40"
+      d: "The partition is full at 40 messages"
+    answer: b
+    explanation: |
+      The high watermark is the offset of the next message. The partition holds offsets 0 to 39.
+    related_item: the_log
+
+  - id: stage1_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A revenue program reads a message from a topic. An alert program reads the same partition later. What does the alert program see at that offset?"
+    options:
+      a: "Nothing, because the first read removed it"
+      b: "The next message, which has now moved into its place"
+      c: "The same message, unless retention removed it"
+      d: "An error that says the message was taken"
+    answer: c
+    explanation: |
+      Reading moves the reader, not the log. A message leaves only by the topic's cleanup rule, not because somebody read it.
+    related_item: read_the_log
+
+  - id: stage1_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Tuan asks you to look at one exact message again. What do you need from him?"
+    options:
+      a: "The topic and the offset"
+      b: "The partition and the timestamp of the read"
+      c: "The topic and the reader's name"
+      d: "Topic, partition and offset"
+    answer: d
+    explanation: |
+      The address of a message is topic, partition and offset. The same offset exists in every partition, so the offset alone is not enough.
+    related_item: read_the_log
+
+  - id: stage1_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A topic has the default retention of 7 days. Your consumer is broken for 10 days, while new messages keep arriving. What can happen?"
+    options:
+      a: "Old unread messages are deleted, and you lose them"
+      b: "The broker waits to delete until your consumer has read"
+      c: "The producer stops sending until the consumer is back"
+      d: "Nothing is lost, the log keeps all unread messages"
+    answer: a
+    explanation: |
+      `retention.ms` deletes by age, read or not. Deletion works on whole segments, so some old messages may still be there, but you cannot count on it.
+    related_item: topic_settings
+
+  - id: stage1_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A topic holds the price of each listing, keyed by listing id. New programs need only the latest price of every listing. Which setting fits?"
+    options:
+      a: "`cleanup.policy=delete` with a short time"
+      b: "`cleanup.policy=compact`"
+      c: "`cleanup.policy=delete` with a size limit"
+      d: "A new partition for every price change"
+    answer: b
+    explanation: |
+      Compaction keeps at least the newest message of each key. Delete drops by age or size, so a price that did not change for a long time could vanish.
+    related_item: topic_settings
+
+  - id: stage1_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A producer sends JSON with a missing closing brace to an ordinary topic. What does the broker do?"
+    options:
+      a: "Rejects it because the JSON is broken"
+      b: "Repairs the JSON and then stores it"
+      c: "Stores the bytes as they are"
+      d: "Stores it under a special error key"
+    answer: c
+    explanation: |
+      To the broker, key and value are bytes. It does not parse JSON, so the programs that read the topic must handle bad data.
+    related_item: the_log
+
+  - id: stage1_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A topic has messages in it. You want it to keep them for 3 days instead of 7, and lose nothing newer. What do you do?"
+    options:
+      a: "Delete the topic and then create it once again"
+      b: "Run `rpk topic create` again with `-c`"
+      c: "Restart the broker with a new setting"
+      d: "Run `rpk topic alter-config` with `--set`"
+    answer: d
+    explanation: |
+      `alter-config --set retention.ms=259200000` changes a live topic. Deleting it loses every message, and `create` fails on a topic that exists.
+    related_item: topic_settings

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Retention and compaction</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Retention and compaction</h1>
+<p>A log cannot grow forever. Each topic has a rule for what to throw away. The rule is the setting <code>cleanup.policy</code>.</p>
+<p><img alt="The same kind of log twice. Top, delete: offsets 0 to 4 are crossed out by age, offsets 5, 6 and 7 remain. Bottom, compact: messages with keys A, B, A, C, A, where the two older A messages are crossed out and B, C and the newest A remain." src="../../images/stage1/retention/delete_or_compact.png" /></p>
+<h2>Delete: drop the old</h2>
+<p><code>cleanup.policy=delete</code> drops old data:</p>
+<ul>
+<li>by age: <code>retention.ms</code>, in milliseconds.</li>
+<li>by size: <code>retention.bytes</code>, counted per partition.</li>
+</ul>
+<p>In Redpanda the default is delete, with 7 days (<code>604800000</code> ms) and no size limit. <code>-1</code> means no limit: keep forever.</p>
+<p>See the defaults on a new topic. <code>grep</code> only keeps the lines we want:</p>
+<pre><code class="language-bash">./rpk topic create demo-history
+./rpk topic describe demo-history -c | grep -E 'KEY|cleanup.policy|^retention'
+</code></pre>
+<pre><code class="language-text">KEY                                   VALUE          SOURCE
+cleanup.policy                        delete         DEFAULT_CONFIG
+retention.bytes                       -1             DEFAULT_CONFIG
+retention.local.target.bytes          -1             DEFAULT_CONFIG
+retention.local.target.ms             86400000       DEFAULT_CONFIG
+retention.ms                          604800000      DEFAULT_CONFIG
+</code></pre>
+<p><code>-c</code> shows only the settings. Ignore the two <code>local</code> lines: they are for a storage feature that this course does not use.</p>
+<p>Deletion is not exact. The broker stores a partition in files called <strong>segments</strong>. It deletes whole segments only, and never the one it is still writing to. So a message can live longer than <code>retention.ms</code>.</p>
+<p>Offsets do not start again at 0 after a delete. <code>LOG-START-OFFSET</code> moves up, and new messages keep counting from the high watermark.</p>
+<h2>What this means for you</h2>
+<p>A consumer that is down for longer than the retention loses data. The messages are gone before it reads them.</p>
+<p>So retention is your time limit to notice a bug, fix it and read the data again.</p>
+<h2>Compact: keep the newest per key</h2>
+<p><code>cleanup.policy=compact</code> keeps at least the newest message of each <strong>key</strong>, and removes older ones later. It fits &ldquo;current state&rdquo; topics, such as the latest price of each listing.</p>
+<ul>
+<li>It needs keys.</li>
+<li>It runs in the background. For a while you still see the older values.</li>
+</ul>
+<pre><code class="language-bash">./rpk topic create demo-prices -c cleanup.policy=compact
+printf 'A 900000\nB 1600000\nA 950000\n' | ./rpk topic produce demo-prices -f '%k %v\n'
+./rpk topic consume demo-prices -o :end -f '%o %k %v\n'
+</code></pre>
+<p>Here <code>-f '%k %v\n'</code> tells <code>produce</code> to read each line as a key, a space and a value. The last command prints:</p>
+<pre><code class="language-text">0 A 900000
+1 B 1600000
+2 A 950000
+</code></pre>
+<p>The old price of <code>A</code> is still there. Compaction has not run. Your program must not expect only one message per key.</p>
+<h3>Tombstones</h3>
+<p>A message with a key and no value (null, <code>value=None</code> in Python) is a <strong>tombstone</strong>. It tells compaction to forget that key. An empty value, <code>b""</code>, is an ordinary message.</p>
+<h2>Change a setting on a live topic</h2>
+<p>You do not need to delete a topic to change a setting. Use <code>alter-config</code> with <code>--set name=value</code>. Here <code>demo-history</code> gets 14 days:</p>
+<pre><code class="language-bash">./rpk topic alter-config demo-history --set retention.ms=1209600000
+./rpk topic describe demo-history -c | grep -E 'KEY|^retention.ms'
+</code></pre>
+<pre><code class="language-text">TOPIC         STATUS
+demo-history  OK
+KEY                                   VALUE          SOURCE
+retention.ms                          1209600000     DYNAMIC_TOPIC_CONFIG
+</code></pre>
+<p>The <code>SOURCE</code> column says where a value comes from:</p>
+<ul>
+<li><code>DEFAULT_CONFIG</code>: nobody set it on this topic.</li>
+<li><code>DYNAMIC_TOPIC_CONFIG</code>: it was set on this topic.</li>
+</ul>
+<p>The number of partitions is not a setting. You will change it another way in Stage 3.</p>
+<p>The lab sets retention on its own topics. Look at one:</p>
+<pre><code class="language-bash">python -m lab reset topic_settings
+./rpk topic describe topic-settings -c | grep -E 'KEY|^retention.ms'
+</code></pre>
+<pre><code class="language-text">KEY                                   VALUE          SOURCE
+retention.ms                          -1             DYNAMIC_TOPIC_CONFIG
+</code></pre>
+<p><code>-1</code> and <code>DYNAMIC_TOPIC_CONFIG</code>: the lab told this topic to keep everything.</p>
+<p>Delete the demo topics:</p>
+<pre><code class="language-bash">./rpk topic delete demo-history demo-prices
+</code></pre>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Expecting a message to vanish exactly at <code>retention.ms</code>.</strong> Whole segments are deleted, so it can stay longer.</li>
+<li><strong>Expecting a compacted topic to hold one message per key right away.</strong> Compaction runs later.</li>
+<li><strong>Compacting a topic whose messages have no key.</strong> Compaction works by key.</li>
+<li><strong>Deleting and creating a topic to change a setting.</strong> That loses the messages. Use <code>alter-config</code>.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

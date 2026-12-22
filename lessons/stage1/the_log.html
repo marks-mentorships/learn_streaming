@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Topics, offsets and the log</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Topics, offsets and the log</h1>
+<p>This page shows how a broker stores messages: in logs. Everything later in the course builds on it.</p>
+<h2>A topic is a named log</h2>
+<p>A <strong>topic</strong> is a named log of messages. A <strong>log</strong> is a list that only grows at the end:</p>
+<ul>
+<li>A new message goes at the end.</li>
+<li>Nothing in the middle changes.</li>
+</ul>
+<p>This is why a topic can be fast: the broker only adds to the end and reads forward. It is also why many programs can read the same topic at once. Nobody edits what the others are reading.</p>
+<h2>Partitions and offsets</h2>
+<p>A topic is cut into <strong>partitions</strong>. Each partition is its own log.</p>
+<p>The <strong>offset</strong> is the position of a message inside its partition. Offsets start at 0 in every partition and are never used twice.</p>
+<p>So one message has one address: <strong>topic, partition, offset</strong>. &ldquo;Offset 3&rdquo; alone is not an address, because every partition has its own offset 3.</p>
+<p><img alt="Three logs: partition 0, 1 and 2 of the topic read-the-log, each with offsets counting from 0. An arrow points past the last message of partition 0: next message, offset 34, the high watermark. Two readers stand under partition 1 at different offsets." src="../../images/stage1/the_log/three_logs.png" /></p>
+<h2>The high watermark</h2>
+<p>The <strong>high watermark</strong> is the offset that the next message in a partition will get.</p>
+<p>Fill a topic with 100 booking events and look at it:</p>
+<pre><code class="language-bash">python -m lab reset read_the_log
+./rpk topic describe read-the-log -p
+</code></pre>
+<pre><code class="language-text">PARTITION  LEADER  EPOCH  REPLICAS  LOG-START-OFFSET  HIGH-WATERMARK
+0          0       1      [0]       0                 34
+1          0       1      [0]       0                 33
+2          0       1      [0]       0                 33
+</code></pre>
+<p>Read one row at a time:</p>
+<ul>
+<li><code>PARTITION</code> is the partition number.</li>
+<li><code>LOG-START-OFFSET</code> is the oldest offset that is still there.</li>
+<li><code>HIGH-WATERMARK</code> is the offset of the next message. It is in the last column.</li>
+<li><code>LEADER</code>, <code>EPOCH</code> and <code>REPLICAS</code> are about copies on several brokers. You run one broker, so ignore them.</li>
+</ul>
+<p>Partition 0 holds offsets 0 to 33. Its next message gets offset 34. The topic holds 34 + 33 + 33 = 100 messages. (Subtract <code>LOG-START-OFFSET</code> when it is not 0.)</p>
+<h2>Reading moves the reader, not the log</h2>
+<p>Read the message at partition 0, offset 3:</p>
+<pre><code class="language-bash">./rpk topic consume read-the-log -p 0 -o 3 -n 1
+</code></pre>
+<pre><code class="language-text">{
+  &quot;topic&quot;: &quot;read-the-log&quot;,
+  &quot;value&quot;: &quot;{\&quot;event_id\&quot;: \&quot;evt-0011\&quot;, \&quot;event_type\&quot;: \&quot;booking_paid\&quot;, \&quot;booking_id\&quot;: 1116, \&quot;user_id\&quot;: 3, \&quot;listing_id\&quot;: 40, \&quot;city\&quot;: \&quot;Hanoi\&quot;, \&quot;amount\&quot;: 1050000, \&quot;event_time\&quot;: \&quot;2026-03-02T09:08:33Z\&quot;, \&quot;received_at\&quot;: \&quot;2026-03-02T09:08:33Z\&quot;}&quot;,
+  &quot;timestamp&quot;: 1797945474364,
+  &quot;partition&quot;: 0,
+  &quot;offset&quot;: 3
+}
+</code></pre>
+<p><code>-p</code> picks the partition, <code>-o</code> the offset to start at, and <code>-n</code> how many messages to read. Your <code>timestamp</code> will differ.</p>
+<p>Run the same command again. You get the same message, and the high watermarks do not move.</p>
+<p>In a <strong>queue</strong>, a message is gone once somebody takes it. In a log it stays. Each reader only keeps its own place. In the picture, a revenue table is at offset 2 while an alert program is at offset 31.</p>
+<h2>What is in a message</h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>key</strong></td>
+<td>Optional. Often names the thing the message is about, such as a booking.</td>
+</tr>
+<tr>
+<td><strong>value</strong></td>
+<td>The content. Here, the JSON of one event.</td>
+</tr>
+<tr>
+<td><strong>headers</strong></td>
+<td>Optional extra name and value pairs.</td>
+</tr>
+<tr>
+<td><strong>timestamp</strong></td>
+<td>A time in milliseconds. By default the client sets it when it sends.</td>
+</tr>
+</tbody>
+</table>
+<p>The key and the value are <strong>bytes</strong>. The broker does not know what JSON is. It stores what you send and gives it back.</p>
+<h2>Make your own topic</h2>
+<p>Create a topic with 2 partitions that keeps messages for one hour:</p>
+<pre><code class="language-bash">./rpk topic create demo-orders -p 2 -c retention.ms=3600000
+</code></pre>
+<pre><code class="language-text">TOPIC        STATUS
+demo-orders  OK
+</code></pre>
+<ul>
+<li><code>-p</code> sets the number of partitions.</li>
+<li><code>-c name=value</code> sets a topic setting. <code>retention.ms</code> is how long messages are kept, in milliseconds.</li>
+</ul>
+<p><code>./rpk topic describe demo-orders</code> shows the partition count and all settings. <code>./rpk topic create --help</code> lists the flags.</p>
+<p>Send two messages to partition 0. The second one has a key (<code>-k</code>) and a header (<code>-H</code>):</p>
+<pre><code class="language-bash">echo 'first order' | ./rpk topic produce demo-orders -p 0
+echo 'second order' | ./rpk topic produce demo-orders -p 0 -k A -H source=app
+./rpk topic consume demo-orders -p 0 -o start -n 2
+</code></pre>
+<pre><code class="language-text">Produced to partition 0 at offset 0 with timestamp 1797945478040.
+Produced to partition 0 at offset 1 with timestamp 1797945478214.
+{
+  &quot;topic&quot;: &quot;demo-orders&quot;,
+  &quot;value&quot;: &quot;first order&quot;,
+  &quot;timestamp&quot;: 1797945478040,
+  &quot;partition&quot;: 0,
+  &quot;offset&quot;: 0
+}
+{
+  &quot;topic&quot;: &quot;demo-orders&quot;,
+  &quot;key&quot;: &quot;A&quot;,
+  &quot;value&quot;: &quot;second order&quot;,
+  &quot;headers&quot;: [
+    {
+      &quot;key&quot;: &quot;source&quot;,
+      &quot;value&quot;: &quot;app&quot;
+    }
+  ],
+  &quot;timestamp&quot;: 1797945478214,
+  &quot;partition&quot;: 0,
+  &quot;offset&quot;: 1
+}
+</code></pre>
+<p><code>-o start</code> begins at the oldest message. Now delete the demo topic:</p>
+<pre><code class="language-bash">./rpk topic delete demo-orders
+</code></pre>
+<h2>Shorter output, and when consume stops</h2>
+<p><code>-f</code> sets your own output format: <code>%p</code> is the partition, <code>%o</code> the offset, <code>%v</code> the value, and <code>\n</code> starts a new line.</p>
+<pre><code class="language-bash">./rpk topic consume read-the-log -p 0 -o 3 -n 2 -f '%p %o %v\n'
+</code></pre>
+<pre><code class="language-text">0 3 {&quot;event_id&quot;: &quot;evt-0011&quot;, &quot;event_type&quot;: &quot;booking_paid&quot;, &quot;booking_id&quot;: 1116, &quot;user_id&quot;: 3, &quot;listing_id&quot;: 40, &quot;city&quot;: &quot;Hanoi&quot;, &quot;amount&quot;: 1050000, &quot;event_time&quot;: &quot;2026-03-02T09:08:33Z&quot;, &quot;received_at&quot;: &quot;2026-03-02T09:08:33Z&quot;}
+0 4 {&quot;event_id&quot;: &quot;evt-0016&quot;, &quot;event_type&quot;: &quot;booking_created&quot;, &quot;booking_id&quot;: 1075, &quot;user_id&quot;: 72, &quot;listing_id&quot;: 25, &quot;city&quot;: &quot;Hoi An&quot;, &quot;amount&quot;: 1600000, &quot;event_time&quot;: &quot;2026-03-02T09:10:59Z&quot;, &quot;received_at&quot;: &quot;2026-03-02T09:10:59Z&quot;}
+</code></pre>
+<p><code>consume</code> waits for new messages unless you give it an end:</p>
+<ul>
+<li><code>-n 2</code> stops after 2 messages.</li>
+<li><code>-o :end</code> reads up to the messages that are there now, then stops.</li>
+<li>Without either, press Ctrl + C to stop it.</li>
+</ul>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Running <code>consume</code> with no end and thinking it hangs.</strong> It is waiting for the next message. Press Ctrl + C.</li>
+<li><strong>Giving an offset without a partition.</strong> Offset 3 exists in every partition. Use <code>-p</code> too.</li>
+<li><strong>Thinking a read removes the message.</strong> It does not. The next reader gets it too.</li>
+<li><strong>Reading the high watermark as the last offset.</strong> A high watermark of 34 means the last offset is 33.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>
