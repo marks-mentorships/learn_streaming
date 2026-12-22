@@ -76,7 +76,7 @@ PARTITION  LEADER  EPOCH  REPLICAS  LOG-START-OFFSET  HIGH-WATERMARK
 
 A high watermark of 0 means the topic is empty.
 
-This is a race. Run the program again and the background thread may be quick enough to send some or all of the messages, although the warning still appears. So the bug can hide for weeks. Never rely on it.
+This is a race. Run the program several times, and now and then the background thread is quick enough to send the messages, although the warning still appears. Never rely on it.
 
 Now add one line before `print("done")`:
 

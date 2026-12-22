@@ -4,8 +4,9 @@ from lab import check
 @check.once
 def get_rows():
     check.run("reconcile")
-    return {f"{w:%H:%M}": (s, b) for w, s, b in
-            check.query("reconcile", "SELECT window_start, stream_revenue, batch_revenue FROM mismatches")}
+    rows = check.query("reconcile", "SELECT window_start, stream_revenue, batch_revenue FROM mismatches")
+    assert all(w for w, _, _ in rows), "window_start is NULL in mismatches. It must be filled, whichever side has the window"
+    return {f"{w:%H:%M}": (s, b) for w, s, b in rows}
 
 
 def test_the_wrong_windows():

@@ -517,7 +517,7 @@ Solution, as a change to the scaffold:
 **Sections:**
 
 - produce() is asynchronous: it puts the message in a queue in memory and returns at once. A background thread sends the queue in batches.
-- flush() waits for the queue to empty. A program that ends without it can lose what is still in the queue (on a new topic it always did, on later runs often not). The client prints a warning ("Producer terminating with 50 messages ... still in queue"), but the exit code is 0.
+- flush() waits for the queue to empty. A program that ends without it can lose what is still in the queue (usually lost, but sometimes the background thread wins the race). The client prints a warning ("Producer terminating with 50 messages ... still in queue"), but the exit code is 0.
 - Values are bytes: json.dumps(event).encode().
 - acks: the broker answers when the message is stored. The default of this client is acks=all. acks=0 does not wait for an answer.
 - Batches: linger.ms (default 5) is how long a message waits for company. compression.type (default none; lz4 and zstd are common) works per batch.
@@ -3186,7 +3186,7 @@ Solution, as a change to the scaffold:
  
 ```
 
-**Checks:** Runs the file after a reset with a crash at the 3rd pass of crash_point("before_commit"), then again without a reset. (1) events holds the 373 different events. (2) window_revenue equals the paid revenue per window. (3) The dlq holds the three bad values, each with an `error` header; repeats are allowed. (4) At the crash, events held the 3rd batch and the group had committed only two. (5) The committed offsets equal the ends of the partitions.
+**Checks:** Runs the file after a reset with a crash at the 3rd pass of crash_point("before_commit"), then again without a reset. (1) events holds the 373 different events. (2) window_revenue equals the paid revenue per window. (3) The dlq holds the three bad values, each with an `error` header; repeats are allowed. (4) At the crash, events held more rows than the group had committed. (5) The committed offsets equal the ends of the partitions.
 
 **The untouched scaffold fails because:** The loop writes nothing and commits nothing.
 
