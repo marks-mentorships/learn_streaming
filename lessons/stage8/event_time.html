@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Event time and tumbling windows</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Event time and tumbling windows</h1>
+<p>Linh asks: &ldquo;How busy were we between 9:30 and 10:00?&rdquo; To answer, you group events into fixed stretches of time. First you must choose which time.</p>
+<h2>Two clocks</h2>
+<p>An event has two times:</p>
+<ul>
+<li><strong>Event time</strong> is when it happened. In our data it is <code>event_time</code>.</li>
+<li><strong>Processing time</strong> is when your program sees it.</li>
+</ul>
+<p>The two are close, but not equal. Count the 373 events of this course, each one once:</p>
+<table>
+<thead>
+<tr>
+<th>Arrived after</th>
+<th>Events</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 to 3 seconds</td>
+<td>320</td>
+</tr>
+<tr>
+<td>30 seconds to 4 minutes</td>
+<td>39</td>
+</tr>
+<tr>
+<td>10 to 23 minutes</td>
+<td>14</td>
+</tr>
+</tbody>
+</table>
+<p>The last group is large delays: for example, a phone that was offline and sent its events later.</p>
+<p><img alt="A time line from 9:00 to 10:00 cut into four 15-minute windows. One event happened at 9:14, in the first window, and was received at 9:31, in the third window." src="../../images/stage8/event_time/two_clocks.png" /></p>
+<h2>Which clock gives a stable answer</h2>
+<p>Processing time is the clock of the computer that runs the job. Run the job again tomorrow over the same messages, and every message gets a new processing time. The windows come out differently.</p>
+<p>Event time is written inside the event. It never changes, so every run gives the same answer.</p>
+<p>The course cannot use the real clock, because you and I would get different numbers. So the data has <code>received_at</code>: the time the server got the event, <strong>recorded</strong> once. It stands for processing time. Because it is recorded, it gives you the same numbers on every run. A real processing time would not.</p>
+<h2>Tumbling windows</h2>
+<p>A <strong>window</strong> is a stretch of time over which you count or sum. A <strong>tumbling window</strong> has a fixed size and no overlap. A new one starts where the last one ends, so each event is in exactly one.</p>
+<p>The start belongs to the window. The end does not. A 30-minute window <code>14:00</code> holds everything from <code>14:00:00</code> up to, but not including, <code>14:30:00</code>. So <code>14:30:00</code> is the first moment of the next window.</p>
+<h2>Find the window: round the time down</h2>
+<p>A window&rsquo;s start is the event&rsquo;s time, rounded down. With 20-minute windows, <code>14:47:12</code> is in the window that starts at <code>14:40:00</code>. To get there, take away the 7 minutes and 12 seconds that have passed since the window began.</p>
+<p>Python has the tools:</p>
+<pre><code class="language-python">from collections import Counter
+from datetime import datetime, timedelta
+
+moment = datetime.fromisoformat(&quot;2026-03-02T14:47:12Z&quot;)
+print(moment)
+print(moment.hour, moment.minute, moment.second)
+print(moment.minute % 20)
+print(moment - timedelta(minutes=2, seconds=5))
+
+counts = Counter()
+for city in [&quot;Hue&quot;, &quot;Hanoi&quot;, &quot;Hue&quot;]:
+    counts[city] += 1
+print(dict(counts))
+</code></pre>
+<pre><code class="language-text">2026-03-02 14:47:12+00:00
+14 47 12
+7
+2026-03-02 14:45:07+00:00
+{'Hue': 2, 'Hanoi': 1}
+</code></pre>
+<ul>
+<li><code>datetime.fromisoformat</code> turns the text from the event into a datetime. The <code>Z</code> means UTC.</li>
+<li><code>moment.minute</code>, <code>moment.second</code> and <code>moment.microsecond</code> are its parts.</li>
+<li><code>%</code> gives the remainder of a division. <code>47 % 20</code> is 7: the minutes since a 20-minute window began. This works for sizes that divide an hour evenly, such as 5, 10, 15, 30 and 60.</li>
+<li><code>timedelta</code> is a length of time. Take it away from a datetime to move back.</li>
+<li><code>Counter</code> is a dict where a new key starts at 0.</li>
+</ul>
+<p>In DuckDB, <code>time_bucket</code> rounds down for you:</p>
+<pre><code class="language-sql">SELECT time_bucket(INTERVAL 30 MINUTE, TIMESTAMP '2026-03-02 14:47:12') AS window_start;
+</code></pre>
+<pre><code class="language-text">┌─────────────────────┐
+│    window_start     │
+│      timestamp      │
+├─────────────────────┤
+│ 2026-03-02 14:30:00 │
+└─────────────────────┘
+</code></pre>
+<h2>Work in UTC</h2>
+<p>Store and group times in <strong>UTC</strong>, the shared reference time. Convert to local time only in the report. Vietnam is 7 hours ahead of UTC:</p>
+<pre><code class="language-sql">SELECT TIMESTAMP '2026-03-02 09:30:00' + INTERVAL 7 HOUR AS vietnam_time;
+</code></pre>
+<pre><code class="language-text">┌─────────────────────┐
+│    vietnam_time     │
+│      timestamp      │
+├─────────────────────┤
+│ 2026-03-02 16:30:00 │
+└─────────────────────┘
+</code></pre>
+<h2>Same events, two answers</h2>
+<p>This is the table you will print in the second exercise: 30-minute windows over the 373 events.</p>
+<pre><code class="language-text">window   happened  received
+09:00          73        72
+09:30          91        90
+10:00          96        94
+10:30          95        96
+11:00          18        21
+</code></pre>
+<p><code>happened</code> groups by <code>event_time</code>. <code>received</code> groups by <code>received_at</code>. Both add up to 373, but late events moved into later windows. Only <code>happened</code> answers Linh&rsquo;s question.</p>
+<h2>Other windows</h2>
+<ul>
+<li>A <strong>hopping</strong> window overlaps the next one: 30 minutes long, a new one every 10 minutes.</li>
+<li>A <strong>session</strong> window ends after a quiet period, such as 5 minutes with no click from a user.</li>
+</ul>
+<p>This course uses only tumbling windows.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Grouping by processing time because it is easy.</strong> A rerun gives other numbers.</li>
+<li><strong>Counting the end in the window.</strong> <code>14:30:00</code> belongs to the window that starts at <code>14:30</code>.</li>
+<li><strong>Taking away only the minutes.</strong> The seconds and microseconds stay, and every event gets its own &ldquo;window&rdquo;.</li>
+<li><strong>Mixing UTC and local time.</strong> Group in UTC. Convert at the end.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Watermarks and late data</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Watermarks and late data</h1>
+<p>The 9:00 window covers 9:00 to 9:15. When can you publish it?</p>
+<ul>
+<li>At 9:15: it is fast, but events that are still on the way are missing.</li>
+<li>An hour later: it is almost complete, but Linh waits an hour.</li>
+</ul>
+<p>A stream never ends, so you cannot wait for &ldquo;all the data&rdquo;. You need a rule.</p>
+<h2>The watermark</h2>
+<p>The <strong>watermark</strong> is the program&rsquo;s guess: &ldquo;I have probably seen everything up to this time.&rdquo;</p>
+<pre><code class="language-text">watermark = newest event time seen - allowed lateness
+</code></pre>
+<ul>
+<li><strong>Allowed lateness</strong> is how long you are willing to wait for stragglers.</li>
+<li>A window <strong>closes</strong> when its end is at or before the watermark.</li>
+<li>The watermark never goes back. An old event does not pull it down.</li>
+</ul>
+<p>This is not the <strong>high watermark</strong> from the first stages. The high watermark is the offset of the next message in a partition. This watermark is a time.</p>
+<h2>Which events are late</h2>
+<p>An event is <strong>late</strong> when its window has already closed. Being older than the watermark is not enough: if its window is still open, the event is counted.</p>
+<p><img alt="A chart with event time going up and order of arrival going right. A staircase shows the watermark. The event 09:14 is below the staircase after window 09:00 closed, so it is circled as late. The event 09:17 is also below the staircase, but its window is still open, so it is counted." src="../../images/stage8/late_data/watermark_staircase.png" /></p>
+<p>The picture adds a fifth event, 09:17, after the four in the tables below.</p>
+<h2>Four events, step by step</h2>
+<p>15-minute windows. Events arrive in this order: 09:01, 09:16, 09:14, 09:20.</p>
+<p>For each event: first decide whether it is late, using the watermark from <strong>before</strong> this event. Then move the watermark. Then close the windows that ended.</p>
+<p>With <strong>0 minutes</strong> of allowed lateness:</p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Watermark before</th>
+<th>Late or counted</th>
+<th>Watermark after</th>
+<th>Windows closed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>09:01</td>
+<td>none</td>
+<td>counted in 09:00</td>
+<td>09:01</td>
+<td></td>
+</tr>
+<tr>
+<td>09:16</td>
+<td>09:01</td>
+<td>counted in 09:15</td>
+<td>09:16</td>
+<td>09:00</td>
+</tr>
+<tr>
+<td>09:14</td>
+<td>09:16</td>
+<td><strong>late</strong></td>
+<td>09:16</td>
+<td></td>
+</tr>
+<tr>
+<td>09:20</td>
+<td>09:16</td>
+<td>counted in 09:15</td>
+<td>09:20</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>With <strong>5 minutes</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Watermark before</th>
+<th>Late or counted</th>
+<th>Watermark after</th>
+<th>Windows closed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>09:01</td>
+<td>none</td>
+<td>counted in 09:00</td>
+<td>08:56</td>
+<td></td>
+</tr>
+<tr>
+<td>09:16</td>
+<td>08:56</td>
+<td>counted in 09:15</td>
+<td>09:11</td>
+<td></td>
+</tr>
+<tr>
+<td>09:14</td>
+<td>09:11</td>
+<td>counted in 09:00</td>
+<td>09:11</td>
+<td></td>
+</tr>
+<tr>
+<td>09:20</td>
+<td>09:11</td>
+<td>counted in 09:15</td>
+<td>09:15</td>
+<td>09:00</td>
+</tr>
+</tbody>
+</table>
+<p>In the last row the watermark equals the end of the 09:00 window, so the window closes. In both tables, window 09:15 is still open when the events run out. The exercise closes it then, because its list has an end. A real stream has no end. A watermark needs new events to move, so when a topic goes quiet, the last window stays open.</p>
+<h2>The price of waiting</h2>
+<p>The course data, 373 events, 15-minute windows:</p>
+<table>
+<thead>
+<tr>
+<th>Allowed lateness</th>
+<th>Late events</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 minutes</td>
+<td>20</td>
+</tr>
+<tr>
+<td>5 minutes</td>
+<td>10</td>
+</tr>
+<tr>
+<td>30 minutes</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>More allowed lateness means fewer late events, and results that come later.</p>
+<h2>What to do with a late event</h2>
+<ul>
+<li><strong>Drop it and count it.</strong> Simple. Watch the count.</li>
+<li><strong>Put it in a side topic.</strong> Somebody can look at it later.</li>
+<li><strong>Correct the window.</strong> Publish a new number for a window you already published.</li>
+</ul>
+<h2>Correct a window: compute it again</h2>
+<p>To correct a window, store the events and compute the window again from them. Do not add to the old total.</p>
+<p>This program sends the same batch of two events twice. One table adds to its total. The other computes the window again and replaces the row:</p>
+<pre><code class="language-python">import duckdb
+
+con = duckdb.connect()
+con.execute(&quot;CREATE TABLE demo_events (event_id VARCHAR PRIMARY KEY, event_time TIMESTAMP)&quot;)
+con.execute(&quot;CREATE TABLE added (window_start TIMESTAMP PRIMARY KEY, events BIGINT)&quot;)
+con.execute(&quot;CREATE TABLE recomputed (window_start TIMESTAMP PRIMARY KEY, events BIGINT)&quot;)
+batch = [[&quot;a&quot;, &quot;2026-03-02 14:02:00&quot;], [&quot;b&quot;, &quot;2026-03-02 14:07:00&quot;]]
+
+for delivery in (1, 2):  # the same batch arrives twice
+    con.executemany(&quot;INSERT INTO demo_events VALUES (?, ?) ON CONFLICT DO NOTHING&quot;, batch)
+    con.execute(&quot;&quot;&quot;INSERT INTO added VALUES ('2026-03-02 14:00:00', 2)
+        ON CONFLICT DO UPDATE SET events = events + excluded.events&quot;&quot;&quot;)
+    con.execute(&quot;&quot;&quot;INSERT OR REPLACE INTO recomputed
+        SELECT time_bucket(INTERVAL 10 MINUTE, event_time), count(*) FROM demo_events GROUP BY 1&quot;&quot;&quot;)
+    print(&quot;delivery&quot;, delivery,
+          &quot;added:&quot;, con.execute(&quot;SELECT events FROM added&quot;).fetchone()[0],
+          &quot;recomputed:&quot;, con.execute(&quot;SELECT events FROM recomputed&quot;).fetchone()[0])
+
+after = &quot;2026-03-02 14:05:00&quot;
+print(con.execute(&quot;SELECT event_id FROM demo_events WHERE event_time &gt; ?&quot;, [after]).fetchall())
+</code></pre>
+<pre><code class="language-text">delivery 1 added: 2 recomputed: 2
+delivery 2 added: 4 recomputed: 2
+[('b',)]
+</code></pre>
+<ul>
+<li><code>ON CONFLICT DO NOTHING</code> stores each <code>event_id</code> once.</li>
+<li><code>added</code> counted the repeat. It is wrong.</li>
+<li><code>INSERT OR REPLACE</code> writes the row, or replaces the row with the same primary key. Run it as often as you like: the result is the same. It is <strong>idempotent</strong>.</li>
+<li>A <code>?</code> in the SQL is filled from the list that you pass to <code>execute</code>.</li>
+</ul>
+<p>A late event is handled the same way. It is stored, and its window is computed again.</p>
+<p>In the <code>window_sink</code> exercise, <code>lab.crash_point("after_write")</code> can kill your program after the database write and before the offset commit. The next run then reads that batch again. To try it yourself:</p>
+<pre><code class="language-bash">python -m lab run window_sink --crash after_write:3
+python -m lab again window_sink
+</code></pre>
+<p><code>run</code> resets the exercise and runs your file. <code>--crash after_write:3</code> kills it on the third batch. <code>again</code> runs it once more without a reset.</p>
+<h2>Stream engines</h2>
+<p>Stream engines such as Flink and Spark close windows with a watermark for you. The idea is the same, the names differ. What this page calls allowed lateness is the &ldquo;out-of-orderness&rdquo; bound in Flink and the watermark &ldquo;threshold&rdquo; in Spark. Flink also has a setting called &ldquo;allowed lateness&rdquo;, which is something else: extra time for late events after the watermark has passed a window&rsquo;s end.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Mixing up the two watermarks.</strong> The high watermark is an offset. This watermark is a time.</li>
+<li><strong>Letting the watermark go back.</strong> Keep the larger of the old and the new value.</li>
+<li><strong>Calling an event late because it is old.</strong> Late means its window has closed.</li>
+<li><strong>Adding a late or repeated event to a total.</strong> Compute the window again instead.</li>
+<li><strong>Waiting for the last window on a quiet topic.</strong> It does not close by itself.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

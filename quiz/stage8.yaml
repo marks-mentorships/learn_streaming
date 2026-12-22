@@ -1,0 +1,113 @@
+topic: stage8
+questions:
+  - id: stage8_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You count bookings per window, then run the job again tomorrow over the same messages. Which grouping is sure to give the same numbers?"
+    options:
+      a: "By the time the job read each one"
+      b: "By the time each event happened"
+      c: "By the clock of the job's computer"
+      d: "By the time the job was started"
+    answer: b
+    explanation: |
+      Event time is written inside the event and never changes. The job's own clock is different on every run.
+    related_item: window_counts
+
+  - id: stage8_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Windows are 15 minutes long. Which window holds an event at exactly 9:30:00?"
+    options:
+      a: "The one from 9:15 to 9:30"
+      b: "Both of the windows that touch 9:30"
+      c: "Neither, because it is on the border"
+      d: "The one from 9:30 to 9:45"
+    answer: d
+    explanation: |
+      The start belongs to a window and the end does not. So 9:30:00 is the first moment of the 9:30 window.
+    related_item: window_start
+
+  - id: stage8_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Linh wants paid revenue in tumbling windows of 30 minutes. In how many windows does one payment count?"
+    options:
+      a: "In exactly one window"
+      b: "In two, the current and the next"
+      c: "In every window after it happened"
+      d: "In one for each time it arrives"
+    answer: a
+    explanation: |
+      Tumbling windows have a fixed size and do not overlap, so each event is in exactly one. A repeated delivery is the same event and must not count again.
+    related_item: event_time
+
+  - id: stage8_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Allowed lateness is 5 minutes. The newest event time seen is 10:20. Then an event from 10:02 arrives. What is the watermark now?"
+    options:
+      a: "09:57, five minutes before the new event"
+      b: "10:02, the time of the new event"
+      c: "10:15, five minutes before the newest"
+      d: "10:25, five minutes after the newest"
+    answer: c
+    explanation: |
+      The watermark is the newest event time seen minus the allowed lateness: 10:20 - 5 minutes. An older event never moves it back.
+    related_item: watermark
+
+  - id: stage8_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The window covers 10:00 to 10:15. Allowed lateness is 5 minutes. Which new event is the first to close it?"
+    options:
+      a: "One from 10:15 sharp"
+      b: "One from 10:20"
+      c: "One from 10:14"
+      d: "One from 10:05"
+    answer: b
+    explanation: |
+      A window closes when its end is at or before the watermark. 10:20 - 5 minutes is 10:15, which is the end.
+    related_item: late_data
+
+  - id: stage8_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Tuan raises allowed lateness from 5 to 30 minutes. What does Linh notice?"
+    options:
+      a: "Each window is published later"
+      b: "Each window now covers 30 minutes"
+      c: "More events are dropped as late"
+      d: "The job reads fewer messages"
+    answer: a
+    explanation: |
+      The program waits longer before it closes a window. Fewer events come too late, and the price is a slower result.
+    related_item: late_data
+
+  - id: stage8_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A job stored a batch and crashed before the offset commit. It reads the batch again. Why is computing the window again safer than adding the batch to its total?"
+    options:
+      a: "It is always faster than adding"
+      b: "It stops the batch from being read"
+      c: "It commits the offsets for you"
+      d: "Stored events count only once"
+    answer: d
+    explanation: |
+      Each event_id is stored once, so a total computed from the stored events does not change on a repeat. Adding would count the batch twice.
+    related_item: window_sink
+
+  - id: stage8_08
+    difficulty: hard
+    type: multiple_choice
+    prompt: "A program closes windows only when the watermark passes their end. The topic goes quiet for the night. What happens to the last window?"
+    options:
+      a: "It closes when its end time passes on the clock"
+      b: "It is dropped together with its events"
+      c: "It stays open until newer events arrive"
+      d: "It closes after the allowed lateness in real time"
+    answer: c
+    explanation: |
+      The watermark is computed from event times, not from the clock. With no new events it does not move.
+    related_item: late_data
