@@ -77,11 +77,11 @@ questions:
     options:
       a: "`python -m lab run <exercise>`"
       b: "`python -m lab again <exercise>`"
-      c: "`python -m lab reset <exercise>`"
-      d: "`docker compose up -d --force-recreate`"
+      c: "`python -m lab reset <exercise>`, then `v`"
+      d: "`docker compose down -v`"
     answer: b
     explanation: |
-      `again` runs your file without a reset. `run` resets the exercise first: its topics, groups and DuckDB file. `reset` only resets and does not run your file.
+      `again` runs your file without a reset. `run` resets the exercise first: its topics, groups and DuckDB file. `reset` and `v` both start from fresh topics, so the message is gone. `down -v` deletes all the data.
     related_item: start_redpanda
 
   - id: stage0_07

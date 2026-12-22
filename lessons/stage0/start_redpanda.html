@@ -151,7 +151,7 @@ demo-hello  OK
 <li><strong>The broker is not running.</strong> <code>v</code> says: <code>Redpanda is not answering on 127.0.0.1:19092. Start it: docker compose up -d --wait</code>.</li>
 <li><strong>Creating a topic twice.</strong> <code>./rpk topic create</code> says <code>TOPIC_ALREADY_EXISTS</code>. A script with <code>set -e</code> stops there. <code>python -m lab run</code> resets first, so use it instead of <code>again</code>.</li>
 <li><strong>A wrong topic name.</strong> The broker does not create topics by itself. <code>rpk topic produce</code> says <code>UNKNOWN_TOPIC_OR_PARTITION</code>.</li>
-<li><strong><code>./rpk: No such file or directory</code>.</strong> You are not in the course folder.</li>
+<li><strong>The terminal says it cannot find <code>./rpk</code>.</strong> You are not in the course folder.</li>
 </ul>
 <p>Press <code>n</code> and do the exercise.</p>
 </body>
