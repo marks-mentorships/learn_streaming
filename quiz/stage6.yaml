@@ -1,0 +1,113 @@
+topic: stage6
+questions:
+  - id: stage6_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A sink inserts 10000 rows. Version A lets every INSERT commit by itself. Version B writes them in batches, one transaction per batch. Why is B faster?"
+    options:
+      a: "B saves to the database far fewer times"
+      b: "B stores fewer rows, because repeats are dropped"
+      c: "B reads the topic with several consumers at once"
+      d: "B skips the work of writing anything to the disk"
+    answer: a
+    explanation: |
+      Each transaction has a cost when it commits. One commit per batch pays that cost far fewer times. All rows are still written.
+    related_item: duckdb_sink
+
+  - id: stage6_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "An finds a strange amount in one row of the raw table. What do kafka_partition and kafka_offset in that row let her do?"
+    options:
+      a: "Sort all events by the time they happened"
+      b: "Change the message that is stored in the topic"
+      c: "Read the original message of that row"
+      d: "See how many consumers have read the event"
+    answer: c
+    explanation: |
+      Topic, partition and offset are the address of one message. With it she can read the original from the topic, as long as retention has not removed it.
+    related_item: micro_batch
+
+  - id: stage6_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The sink receives the same booking_paid event twice, at two offsets. What belongs in the raw table?"
+    options:
+      a: "One row, with its amount doubled"
+      b: "Two rows, one for each message"
+      c: "No row, until a person has checked it"
+      d: "One row, holding the later of the two offsets"
+    answer: b
+    explanation: |
+      The raw table holds what arrived, one row per message. The view on top counts each event once.
+    related_item: duckdb_sink
+
+  - id: stage6_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "In which order does the sink of this stage save a batch?"
+    options:
+      a: "Commit the offsets, then COMMIT in DuckDB"
+      b: "Commit the offsets and never COMMIT in DuckDB"
+      c: "Let auto commit move the offsets at any time"
+      d: "COMMIT in DuckDB, then commit the offsets"
+    answer: d
+    explanation: |
+      The rows are saved first. Only then does the group's place move past their messages.
+    related_item: micro_batch
+
+  - id: stage6_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A view ends with QUALIFY row_number() OVER (PARTITION BY booking_id ORDER BY event_time DESC) = 1. Which rows does it return?"
+    options:
+      a: "The row with the latest event_time of each booking"
+      b: "The row with the earliest event_time of each booking"
+      c: "The one row with the latest event_time in the table"
+      d: "All rows of the bookings that have only one event"
+    answer: a
+    explanation: |
+      The rows of each booking are numbered from the newest event_time down. Number 1 is the newest, and there is one per booking.
+    related_item: latest_status
+
+  - id: stage6_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The raw table holds one booking_paid event of 500000 twice, and a second booking_paid event of 500000 once. What does sum(amount) give, and what is the true total?"
+    options:
+      a: "It gives 1000000, but true is 1500000"
+      b: "It gives 1500000, true is 500000"
+      c: "It gives 1500000, true is 1000000"
+      d: "It gives 1000000, true is 500000"
+    answer: c
+    explanation: |
+      Three rows add up to 1500000, but only two events happened. Keep each event_id once before the sum. sum(DISTINCT amount) would give 500000, which is also wrong.
+    related_item: latest_status
+
+  - id: stage6_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A sink has data/shop.duckdb open for writing. An starts a second program that opens the same file to add rows. What happens?"
+    options:
+      a: "It waits until the sink closes the file"
+      b: "It fails with a file lock error"
+      c: "Both write, and the last write wins"
+      d: "It writes to a copy that is merged later"
+    answer: b
+    explanation: |
+      A DuckDB file has one writing program at a time. The second one gets an error right away. Close the file, then run the other program.
+    related_item: duckdb_sink
+
+  - id: stage6_08
+    difficulty: hard
+    type: multiple_choice
+    prompt: "A raw table without repeats has offsets 0, 1, 2 and 4 for one partition of an ordinary topic. What does count(*) against max - min + 1 tell you?"
+    options:
+      a: "4 against 4, so every message is there"
+      b: "4 against 5, so one row is missing"
+      c: "5 against 4, so one row was loaded twice"
+      d: "4 against 5, so the topic has five partitions"
+    answer: b
+    explanation: |
+      From offset 0 to 4 there are five offsets and four rows. The message at offset 3 is not in the table.
+    related_item: first_sink
