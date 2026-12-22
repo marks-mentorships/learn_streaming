@@ -1,0 +1,515 @@
+# curriculum.yaml: every lesson and exercise in the streaming-learn course.
+#
+# Item ids have no number in them, so reordering means moving lines. SPEC.md describes every item.
+# An exercise's `lesson:` points at the lesson page of its stage that teaches it.
+# Never rename an id: progress.txt stores it, and lab/ names topics, groups and DuckDB files after it.
+# verifier: kafka  needs the broker, runs the learner's file, then reads topics, groups or DuckDB
+# verifier: local  imports the learner's file with pytest, no broker needed
+
+requires:
+  python: "3.11"
+  uv: true
+  docker: true
+  ports: [19092]     # in use by the course's own broker once it runs, which is expected
+  commands: [git]
+
+stages:
+  - id: stage_0_setup
+    title: "Stage 0 — Setup"
+    items:
+      - id: welcome
+        title: "What a stream is"
+        type: lesson
+        file: lessons/stage0/welcome.html
+
+      - id: start_redpanda
+        title: "Start Redpanda and meet the lab"
+        type: lesson
+        file: lessons/stage0/start_redpanda.html
+
+      - id: hello_stream
+        title: "Your first topic"
+        type: exercise
+        lesson:   lessons/stage0/start_redpanda.html
+        exercise: exercises/stage0/hello_stream.sh
+        original: originals/stage0/hello_stream.sh
+        test:     checks/stage0/test_hello_stream.py
+        hints:    hints/stage0/hello_stream.md
+        verifier: kafka
+
+      - id: meet_the_events
+        title: "Meet the booking events"
+        type: exercise
+        lesson:   lessons/stage0/welcome.html
+        exercise: exercises/stage0/meet_the_events.py
+        original: originals/stage0/meet_the_events.py
+        test:     checks/stage0/test_meet_the_events.py
+        hints:    hints/stage0/meet_the_events.md
+        verifier: local
+        quiz:     quiz/stage0.yaml
+
+  - id: stage_1_topics
+    title: "Stage 1 — Topics are logs"
+    items:
+      - id: the_log
+        title: "Topics, offsets and the log"
+        type: lesson
+        file: lessons/stage1/the_log.html
+
+      - id: create_topic
+        title: "Create a topic with settings"
+        type: exercise
+        lesson:   lessons/stage1/the_log.html
+        exercise: exercises/stage1/create_topic.sh
+        original: originals/stage1/create_topic.sh
+        test:     checks/stage1/test_create_topic.py
+        hints:    hints/stage1/create_topic.md
+        verifier: kafka
+
+      - id: read_the_log
+        title: "Read the log with rpk"
+        type: exercise
+        lesson:   lessons/stage1/the_log.html
+        exercise: exercises/stage1/read_the_log.py
+        original: originals/stage1/read_the_log.py
+        test:     checks/stage1/test_read_the_log.py
+        hints:    hints/stage1/read_the_log.md
+        verifier: local
+
+      - id: retention
+        title: "Retention and compaction"
+        type: lesson
+        file: lessons/stage1/retention.html
+
+      - id: topic_settings
+        title: "Change how long a topic remembers"
+        type: exercise
+        lesson:   lessons/stage1/retention.html
+        exercise: exercises/stage1/topic_settings.sh
+        original: originals/stage1/topic_settings.sh
+        test:     checks/stage1/test_topic_settings.py
+        hints:    hints/stage1/topic_settings.md
+        verifier: kafka
+        quiz:     quiz/stage1.yaml
+
+  - id: stage_2_producers
+    title: "Stage 2 — Producers"
+    items:
+      - id: producer
+        title: "How a producer sends"
+        type: lesson
+        file: lessons/stage2/producer.html
+
+      - id: first_producer
+        title: "Your first producer"
+        type: exercise
+        lesson:   lessons/stage2/producer.html
+        exercise: exercises/stage2/first_producer.py
+        original: originals/stage2/first_producer.py
+        test:     checks/stage2/test_first_producer.py
+        hints:    hints/stage2/first_producer.md
+        verifier: kafka
+
+      - id: delivery_reports
+        title: "Did it arrive?"
+        type: exercise
+        lesson:   lessons/stage2/producer.html
+        exercise: exercises/stage2/delivery_reports.py
+        original: originals/stage2/delivery_reports.py
+        test:     checks/stage2/test_delivery_reports.py
+        hints:    hints/stage2/delivery_reports.md
+        verifier: kafka
+
+      - id: event_design
+        title: "What goes in an event"
+        type: lesson
+        file: lessons/stage2/event_design.html
+
+      - id: validate_events
+        title: "Check events before you send them"
+        type: exercise
+        lesson:   lessons/stage2/event_design.html
+        exercise: exercises/stage2/validate_events.py
+        original: originals/stage2/validate_events.py
+        test:     checks/stage2/test_validate_events.py
+        hints:    hints/stage2/validate_events.md
+        verifier: kafka
+        quiz:     quiz/stage2.yaml
+
+  - id: stage_3_partitions
+    title: "Stage 3 — Partitions and keys"
+    items:
+      - id: partitions_and_keys
+        title: "Partitions, keys and order"
+        type: lesson
+        file: lessons/stage3/partitions_and_keys.html
+
+      - id: keyed_producer
+        title: "Keep each booking in order"
+        type: exercise
+        lesson:   lessons/stage3/partitions_and_keys.html
+        exercise: exercises/stage3/keyed_producer.py
+        original: originals/stage3/keyed_producer.py
+        test:     checks/stage3/test_keyed_producer.py
+        hints:    hints/stage3/keyed_producer.md
+        verifier: kafka
+
+      - id: hot_key
+        title: "Fix a hot partition"
+        type: exercise
+        lesson:   lessons/stage3/partitions_and_keys.html
+        exercise: exercises/stage3/hot_key.py
+        original: originals/stage3/hot_key.py
+        test:     checks/stage3/test_hot_key.py
+        hints:    hints/stage3/hot_key.md
+        verifier: kafka
+
+      - id: partitioners
+        title: "How a key finds its partition"
+        type: lesson
+        file: lessons/stage3/partitioners.html
+
+      - id: same_partitioner
+        title: "Two teams, one partitioner"
+        type: exercise
+        lesson:   lessons/stage3/partitioners.html
+        exercise: exercises/stage3/same_partitioner.py
+        original: originals/stage3/same_partitioner.py
+        test:     checks/stage3/test_same_partitioner.py
+        hints:    hints/stage3/same_partitioner.md
+        verifier: kafka
+
+      - id: more_partitions
+        title: "What happens when a topic grows"
+        type: exercise
+        lesson:   lessons/stage3/partitioners.html
+        exercise: exercises/stage3/more_partitions.py
+        original: originals/stage3/more_partitions.py
+        test:     checks/stage3/test_more_partitions.py
+        hints:    hints/stage3/more_partitions.md
+        verifier: kafka
+        quiz:     quiz/stage3.yaml
+
+  - id: stage_4_consumers
+    title: "Stage 4 — Consumers"
+    items:
+      - id: poll_loop
+        title: "The poll loop"
+        type: lesson
+        file: lessons/stage4/poll_loop.html
+
+      - id: first_consumer
+        title: "Count events with a poll loop"
+        type: exercise
+        lesson:   lessons/stage4/poll_loop.html
+        exercise: exercises/stage4/first_consumer.py
+        original: originals/stage4/first_consumer.py
+        test:     checks/stage4/test_first_consumer.py
+        hints:    hints/stage4/first_consumer.md
+        verifier: kafka
+
+      - id: read_to_end
+        title: "Stop at the end"
+        type: exercise
+        lesson:   lessons/stage4/poll_loop.html
+        exercise: exercises/stage4/read_to_end.py
+        original: originals/stage4/read_to_end.py
+        test:     checks/stage4/test_read_to_end.py
+        hints:    hints/stage4/read_to_end.md
+        verifier: kafka
+
+      - id: poison_message
+        title: "The message that breaks everything"
+        type: exercise
+        lesson:   lessons/stage4/poll_loop.html
+        exercise: exercises/stage4/poison_message.py
+        original: originals/stage4/poison_message.py
+        test:     checks/stage4/test_poison_message.py
+        hints:    hints/stage4/poison_message.md
+        verifier: kafka
+
+      - id: offsets_and_time
+        title: "Read from any place or time"
+        type: lesson
+        file: lessons/stage4/offsets_and_time.html
+
+      - id: seek_replay
+        title: "Read from an exact place"
+        type: exercise
+        lesson:   lessons/stage4/offsets_and_time.html
+        exercise: exercises/stage4/seek_replay.py
+        original: originals/stage4/seek_replay.py
+        test:     checks/stage4/test_seek_replay.py
+        hints:    hints/stage4/seek_replay.md
+        verifier: kafka
+
+      - id: start_from_time
+        title: "Everything since ten o'clock"
+        type: exercise
+        lesson:   lessons/stage4/offsets_and_time.html
+        exercise: exercises/stage4/start_from_time.py
+        original: originals/stage4/start_from_time.py
+        test:     checks/stage4/test_start_from_time.py
+        hints:    hints/stage4/start_from_time.md
+        verifier: kafka
+        quiz:     quiz/stage4.yaml
+
+  - id: stage_5_groups
+    title: "Stage 5 — Consumer groups and offsets"
+    items:
+      - id: consumer_groups
+        title: "Consumer groups"
+        type: lesson
+        file: lessons/stage5/consumer_groups.html
+
+      - id: two_consumers
+        title: "Share the work"
+        type: exercise
+        lesson:   lessons/stage5/consumer_groups.html
+        exercise: exercises/stage5/two_consumers.py
+        original: originals/stage5/two_consumers.py
+        test:     checks/stage5/test_two_consumers.py
+        hints:    hints/stage5/two_consumers.md
+        verifier: kafka
+
+      - id: committed_offsets
+        title: "Committed offsets and lag"
+        type: lesson
+        file: lessons/stage5/committed_offsets.html
+
+      - id: manual_commit
+        title: "Save your place"
+        type: exercise
+        lesson:   lessons/stage5/committed_offsets.html
+        exercise: exercises/stage5/manual_commit.py
+        original: originals/stage5/manual_commit.py
+        test:     checks/stage5/test_manual_commit.py
+        hints:    hints/stage5/manual_commit.md
+        verifier: kafka
+
+      - id: measure_lag
+        title: "How far behind are we?"
+        type: exercise
+        lesson:   lessons/stage5/committed_offsets.html
+        exercise: exercises/stage5/measure_lag.py
+        original: originals/stage5/measure_lag.py
+        test:     checks/stage5/test_measure_lag.py
+        hints:    hints/stage5/measure_lag.md
+        verifier: kafka
+
+      - id: rewind_group
+        title: "Rewind a group"
+        type: exercise
+        lesson:   lessons/stage5/committed_offsets.html
+        exercise: exercises/stage5/rewind_group.sh
+        original: originals/stage5/rewind_group.sh
+        test:     checks/stage5/test_rewind_group.py
+        hints:    hints/stage5/rewind_group.md
+        verifier: kafka
+        quiz:     quiz/stage5.yaml
+
+  - id: stage_6_sink
+    title: "Stage 6 — Sink to DuckDB"
+    items:
+      - id: duckdb_sink
+        title: "From topic to table"
+        type: lesson
+        file: lessons/stage6/duckdb_sink.html
+
+      - id: first_sink
+        title: "One row per message"
+        type: exercise
+        lesson:   lessons/stage6/duckdb_sink.html
+        exercise: exercises/stage6/first_sink.py
+        original: originals/stage6/first_sink.py
+        test:     checks/stage6/test_first_sink.py
+        hints:    hints/stage6/first_sink.md
+        verifier: kafka
+
+      - id: micro_batch
+        title: "Load in batches, and keep the address"
+        type: exercise
+        lesson:   lessons/stage6/duckdb_sink.html
+        exercise: exercises/stage6/micro_batch.py
+        original: originals/stage6/micro_batch.py
+        test:     checks/stage6/test_micro_batch.py
+        hints:    hints/stage6/micro_batch.md
+        verifier: kafka
+
+      - id: latest_status
+        title: "From events to a table people can use"
+        type: exercise
+        lesson:   lessons/stage6/duckdb_sink.html
+        exercise: exercises/stage6/latest_status.sql
+        original: originals/stage6/latest_status.sql
+        test:     checks/stage6/test_latest_status.py
+        hints:    hints/stage6/latest_status.md
+        verifier: kafka
+        quiz:     quiz/stage6.yaml
+
+  - id: stage_7_guarantees
+    title: "Stage 7 — Delivery guarantees"
+    items:
+      - id: delivery_guarantees
+        title: "At most once, at least once"
+        type: lesson
+        file: lessons/stage7/delivery_guarantees.html
+
+      - id: commit_order
+        title: "Lose nothing"
+        type: exercise
+        lesson:   lessons/stage7/delivery_guarantees.html
+        exercise: exercises/stage7/commit_order.py
+        original: originals/stage7/commit_order.py
+        test:     checks/stage7/test_commit_order.py
+        hints:    hints/stage7/commit_order.md
+        verifier: kafka
+
+      - id: idempotent_consumers
+        title: "Idempotent consumers"
+        type: lesson
+        file: lessons/stage7/idempotent_consumers.html
+
+      - id: dedupe_sink
+        title: "Write twice, store once"
+        type: exercise
+        lesson:   lessons/stage7/idempotent_consumers.html
+        exercise: exercises/stage7/dedupe_sink.py
+        original: originals/stage7/dedupe_sink.py
+        test:     checks/stage7/test_dedupe_sink.py
+        hints:    hints/stage7/dedupe_sink.md
+        verifier: kafka
+
+      - id: safe_upsert
+        title: "Old news must not win"
+        type: exercise
+        lesson:   lessons/stage7/idempotent_consumers.html
+        exercise: exercises/stage7/safe_upsert.py
+        original: originals/stage7/safe_upsert.py
+        test:     checks/stage7/test_safe_upsert.py
+        hints:    hints/stage7/safe_upsert.md
+        verifier: kafka
+
+      - id: offsets_in_sink
+        title: "One transaction for rows and offsets"
+        type: exercise
+        lesson:   lessons/stage7/idempotent_consumers.html
+        exercise: exercises/stage7/offsets_in_sink.py
+        original: originals/stage7/offsets_in_sink.py
+        test:     checks/stage7/test_offsets_in_sink.py
+        hints:    hints/stage7/offsets_in_sink.md
+        verifier: kafka
+
+      - id: exactly_once
+        title: "What exactly once means"
+        type: lesson
+        file: lessons/stage7/exactly_once.html
+
+      - id: all_or_nothing
+        title: "Both topics or neither"
+        type: exercise
+        lesson:   lessons/stage7/exactly_once.html
+        exercise: exercises/stage7/all_or_nothing.py
+        original: originals/stage7/all_or_nothing.py
+        test:     checks/stage7/test_all_or_nothing.py
+        hints:    hints/stage7/all_or_nothing.md
+        verifier: kafka
+        quiz:     quiz/stage7.yaml
+
+  - id: stage_8_time
+    title: "Stage 8 — Event time and windows"
+    items:
+      - id: event_time
+        title: "Event time and tumbling windows"
+        type: lesson
+        file: lessons/stage8/event_time.html
+
+      - id: window_start
+        title: "Which window does it belong to?"
+        type: exercise
+        lesson:   lessons/stage8/event_time.html
+        exercise: exercises/stage8/window_start.py
+        original: originals/stage8/window_start.py
+        test:     checks/stage8/test_window_start.py
+        hints:    hints/stage8/window_start.md
+        verifier: local
+
+      - id: window_counts
+        title: "Two clocks, two answers"
+        type: exercise
+        lesson:   lessons/stage8/event_time.html
+        exercise: exercises/stage8/window_counts.py
+        original: originals/stage8/window_counts.py
+        test:     checks/stage8/test_window_counts.py
+        hints:    hints/stage8/window_counts.md
+        verifier: local
+
+      - id: late_data
+        title: "Watermarks and late data"
+        type: lesson
+        file: lessons/stage8/late_data.html
+
+      - id: watermark
+        title: "When is a window finished?"
+        type: exercise
+        lesson:   lessons/stage8/late_data.html
+        exercise: exercises/stage8/watermark.py
+        original: originals/stage8/watermark.py
+        test:     checks/stage8/test_watermark.py
+        hints:    hints/stage8/watermark.md
+        verifier: local
+
+      - id: window_sink
+        title: "Windows that correct themselves"
+        type: exercise
+        lesson:   lessons/stage8/late_data.html
+        exercise: exercises/stage8/window_sink.py
+        original: originals/stage8/window_sink.py
+        test:     checks/stage8/test_window_sink.py
+        hints:    hints/stage8/window_sink.md
+        verifier: kafka
+        quiz:     quiz/stage8.yaml
+
+  - id: stage_9_batch_or_stream
+    title: "Stage 9 — Batch or stream"
+    items:
+      - id: batch_or_stream
+        title: "When batch is the better answer"
+        type: lesson
+        file: lessons/stage9/batch_or_stream.html
+
+      - id: pick_the_tool
+        title: "Batch or stream?"
+        type: exercise
+        lesson:   lessons/stage9/batch_or_stream.html
+        exercise: exercises/stage9/pick_the_tool.py
+        original: originals/stage9/pick_the_tool.py
+        test:     checks/stage9/test_pick_the_tool.py
+        hints:    hints/stage9/pick_the_tool.md
+        verifier: local
+
+      - id: reconcile
+        title: "Check the stream with a batch"
+        type: exercise
+        lesson:   lessons/stage9/batch_or_stream.html
+        exercise: exercises/stage9/reconcile.sql
+        original: originals/stage9/reconcile.sql
+        test:     checks/stage9/test_reconcile.py
+        hints:    hints/stage9/reconcile.md
+        verifier: kafka
+
+      - id: pipeline_design
+        title: "A pipeline that survives"
+        type: lesson
+        file: lessons/stage9/pipeline_design.html
+
+      - id: booking_pipeline
+        title: "The whole pipeline"
+        type: exercise
+        lesson:   lessons/stage9/pipeline_design.html
+        exercise: exercises/stage9/booking_pipeline.py
+        original: originals/stage9/booking_pipeline.py
+        test:     checks/stage9/test_booking_pipeline.py
+        hints:    hints/stage9/booking_pipeline.md
+        verifier: kafka
+        quiz:     quiz/stage9.yaml

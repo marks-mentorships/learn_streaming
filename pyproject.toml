@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "streaming-learn"
+version = "0.1.0"
+description = "Learn streaming: an interactive terminal course about Kafka topics, consumers and windows."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.0",
+    "confluent-kafka==2.16.2",
+    "duckdb==2.0.1",
+]
+
+[project.scripts]
+streaming-learn = "cli.main:app"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["cli*", "lab*", "verifier*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
