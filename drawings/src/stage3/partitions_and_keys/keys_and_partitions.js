@@ -14,7 +14,7 @@ highlight(372, 462, 420, 130);
   line(370, y - 14, 940, y - 14); line(370, y + 128, 940, y + 128);
   box(385, y, id, 'created'); box(590, y, id, 'paid');
 });
-arrow([[640, 310], [610, 380], [590, 442]], {});
+arrow([[285, 310], [380, 385], [480, 442]], {});
 line(1320, 80, 1320, 1040, { stroke: GREY, strokeWidth: 2 });
 text('key = city', 1380, 90, 52, 'start');
 text('373 events, 3 partitions', 1380, 150, 38, 'start', GREY);
