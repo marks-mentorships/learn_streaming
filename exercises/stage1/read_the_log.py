@@ -9,6 +9,8 @@ Then use these, and change the numbers to find what you need:
     ./rpk topic describe read-the-log -p                      one line per partition
     ./rpk topic consume read-the-log -p 1 -o 5 -n 1           partition 1, start at offset 5, 1 message
     ./rpk topic consume read-the-log -o start -n 5 -f '%p %o %v\n'   partition, offset, value
+
+Write your answers below, save the file, and press v in the course window.
 """
 
 # 1. How many messages are in the whole topic? (add up the partitions)

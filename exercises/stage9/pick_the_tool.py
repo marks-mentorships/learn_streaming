@@ -4,6 +4,8 @@ Goal: decide for six real requests. Write "batch" or "stream" for each.
 
 Use the question from the lesson: does a person or a program act on the result within minutes?
 If yes, stream. If no, batch, because it is cheaper to build, to run and to repair.
+
+Write your answers below, save the file, and press v in the course window.
 """
 
 ANSWERS = {

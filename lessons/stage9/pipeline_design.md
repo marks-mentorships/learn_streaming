@@ -102,7 +102,7 @@ demo-pipeline  0          10            0               INVALID_OPERATION: seeki
 - **Schema Registry:** stores the shape of each event and refuses ones that break it.
 - **Kafka operations:** running a cluster of brokers, with copies, upgrades and monitoring.
 
-Next after this course: the capstone project. You build one pipeline of your own, from start to end.
+Next after this course: the capstone project. You build one small analytics stack, from an app's booking API to a dashboard.
 
 ## Common mistakes
 

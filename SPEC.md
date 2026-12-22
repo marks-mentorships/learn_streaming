@@ -381,6 +381,8 @@ Then use these, and change the numbers to find what you need:
     ./rpk topic describe read-the-log -p                      one line per partition
     ./rpk topic consume read-the-log -p 1 -o 5 -n 1           partition 1, start at offset 5, 1 message
     ./rpk topic consume read-the-log -o start -n 5 -f '%p %o %v\n'   partition, offset, value
+
+Write your answers below, save the file, and press v in the course window.
 """
 
 # 1. How many messages are in the whole topic? (add up the partitions)
@@ -1620,7 +1622,7 @@ Solution, as a change to the scaffold:
 - Automatic commit is on by default: every 5 seconds, and on close(). It saves what poll() handed out, not what you finished. That can lose messages after a crash.
 - Manual commit: enable.auto.commit=False, then commit(asynchronous=False) after the work.
 - Lag = high watermark - committed offset. A lag that keeps growing means the consumer is too slow or stuck. A lag that jumps and shrinks again is normal.
-- Rewind: `./rpk group seek GROUP --to start`, `--to end` or `--to <unix time>`. The group must have no running members. Rewinding means handling messages twice, so the sink must cope (Stage 7).
+- Rewind: `./rpk group seek GROUP --to start`, `--to end` or `--to <unix time>`. The group must have no running members; a refused seek still exits 0 and shows the error only in the ERROR column. Rewinding means handling messages twice, so the sink must cope (Stage 7).
 
 **Diagram:** One partition as a row of boxes 0 to 12. A bookmark at 8, labelled "committed: next to read". The high watermark after box 12. The boxes between them shaded, labelled "lag 5".
 
@@ -1834,7 +1836,7 @@ Solution, as a change to the scaffold:
 
 **Diagram:** A topic with 3 partitions, an arrow through a box "batch of 100", into a table raw_events with the columns event_id, amount, kafka_partition, kafka_offset. Above the table two small views, booking_status and city_revenue.
 
-**Worked example:** Two messages from micro-batch and the two raw rows they become. Then the query that finds gaps: `count(*)` against `max(kafka_offset) - min(kafka_offset) + 1` per partition. Say that it only works while the raw table has no repeats, and not for transactional or compacted topics, because those have gaps of their own.
+**Worked example:** Two messages from micro-batch and the two raw rows they become. Then the query that finds gaps: `count(*)` against `max(kafka_offset) - min(kafka_offset) + 1` per partition. Say that it only works while the raw table has no repeats, and not for transactional or compacted topics, because those have gaps of their own. It also cannot see rows missing before the first or after the last stored offset.
 
 #### `first_sink`: One row per message
 
@@ -2952,6 +2954,8 @@ Goal: decide for six real requests. Write "batch" or "stream" for each.
 
 Use the question from the lesson: does a person or a program act on the result within minutes?
 If yes, stream. If no, batch, because it is cheaper to build, to run and to repair.
+
+Write your answers below, save the file, and press v in the course window.
 """
 
 ANSWERS = {
