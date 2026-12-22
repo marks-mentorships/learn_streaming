@@ -1,6 +1,6 @@
 # learn_streaming: authoring guide
 
-An interactive, rustlings-style CLI course (`streaming-learn`): streaming with the Kafka API, Redpanda, Python and DuckDB. It runs on **Mac** (zsh) and on **Windows through WSL** (Ubuntu, bash). Learners know the terminal, git, basic SQL, basic Python and `docker compose up`. Do not teach those again. Link to [learn_terminal](https://github.com/marks-mentorships/learn_terminal), [learn_sql](https://github.com/marks-mentorships/learn_sql), [learn_python](https://github.com/marks-mentorships/learn_python) or [learn_docker](https://github.com/marks-mentorships/learn_docker) when needed.
+An interactive, rustlings-style CLI course (`streaming-learn`): streaming with the Kafka API, Redpanda, Python and DuckDB. It runs on **Mac** (zsh) and on **Windows through WSL** (Ubuntu, bash). Learners know the terminal, git, basic SQL, basic Python and `docker compose up`. Do not teach those again. Link to [learn_terminal](https://github.com/marks-mentorships/learn_terminal), learn_sql, learn_python or learn_docker when needed.
 
 The course runs on the shared engine (`learn_engine`). This repo holds content, `lab/`, `verifier/` and a short `cli/main.py`. The clone lives at `~/learn_streaming`. **`SPEC.md` is the design of every item. Read its first half and your stage before you write.**
 
@@ -84,7 +84,7 @@ Rules for exercises that use the broker:
 
 ## Quizzes
 
-One file per stage, 8 to 10 questions: `multiple_choice` with options `a` to `d` or True/False, an `explanation`, and a `related_item` that names an item id from this stage. SPEC.md lists the topics.
+One file per stage, 6 to 10 questions: `multiple_choice` with options `a` to `d` or True/False, an `explanation`, and a `related_item` that names an item id from this stage. SPEC.md lists the topics.
 
 - The correct option must not be the longest one.
 - Spread the correct answers across a, b, c and d.

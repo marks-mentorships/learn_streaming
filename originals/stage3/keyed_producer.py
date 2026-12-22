@@ -1,4 +1,4 @@
-"""Exercise: Keep each booking in order
+r"""Exercise: Keep each booking in order
 
 Goal: send every event with its booking_id as the key, so all events of one booking share a partition.
 
@@ -8,7 +8,7 @@ booking can land in different partitions, and nobody can read them back in order
 A key is bytes, like the value: str(event["booking_id"]).encode()
 
 Try it:  python -m lab run keyed_producer
-Look:    ./rpk topic consume keyed-producer -o start -n 9 -f '%p %k %v\\n'
+Look:    ./rpk topic consume keyed-producer -o start -n 9 -f '%p %k %v\n'
 """
 
 import json

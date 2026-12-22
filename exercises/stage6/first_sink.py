@@ -1,4 +1,4 @@
-"""Exercise: From topic to table
+"""Exercise: One row per message
 
 Goal: write every message of first-sink into the DuckDB table raw_events.
 

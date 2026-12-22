@@ -61,7 +61,8 @@ for batch in batches(consumer, 50):
     producer.flush()
 
     con.execute("BEGIN")
-    con.executemany("INSERT INTO events VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING", rows)
+    if rows:  # executemany raises on an empty list
+        con.executemany("INSERT INTO events VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING", rows)
     for start in {window_start(row[5], 30) for row in rows if row[1] == "booking_paid"}:
         con.execute("""INSERT OR REPLACE INTO window_revenue
             SELECT time_bucket(INTERVAL 30 MINUTE, event_time), sum(amount) FROM events

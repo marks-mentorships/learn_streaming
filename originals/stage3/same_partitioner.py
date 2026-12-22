@@ -1,4 +1,4 @@
-"""Exercise: Two teams, one partitioner
+r"""Exercise: Two teams, one partitioner
 
 Goal: put each booking's review in the same partition number as the booking itself.
 
@@ -12,7 +12,7 @@ confluent-kafka for Python uses another one (CRC32) unless you set the "partitio
 Set "partitioner" to "murmur2_random".
 
 Try it:  python -m lab run same_partitioner
-Look:    ./rpk topic consume same-partitioner.bookings -o start -n 5 -f '%p %k\\n'
+Look:    ./rpk topic consume same-partitioner.bookings -o start -n 5 -f '%p %k\n'
 """
 
 import json

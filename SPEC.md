@@ -101,7 +101,7 @@ What is planted, and the exercises that need it:
 | In the data | Used by |
 | --- | --- |
 | 19 events delivered twice, 1 to 30 seconds apart | `meet_the_events`, `latest_status`, `dedupe_sink`, `window_sink`, `booking_pipeline` |
-| 39 events 30 to 240 seconds late, 14 events 10 to 25 minutes late | `window_counts`, `watermark`, `window_sink` |
+| 39 events 30 to 240 seconds late, 14 events 10 to 23 minutes late | `window_counts`, `watermark`, `window_sink` |
 | 6 bookings whose older event arrives last (1020, 1021, 1024, 1159, 1172, 1184) | `latest_status`, `safe_upsert` |
 | 65% of the events are in Hanoi | `hot_key` |
 | 5 damaged events among the first 60 (`broken_events()`) | `validate_events` |
@@ -243,6 +243,8 @@ This command prints them, one JSON object per line, in the order the server rece
     python -m lab events | head -3
 
 Useful tools: wc -l, grep, sort -u, and python itself.
+
+Write your answers below, save the file, and press v in the course window.
 """
 
 # 1. How many lines does `python -m lab events` print?
@@ -368,7 +370,7 @@ Solution, as a change to the scaffold:
 Scaffold, `exercises/stage1/read_the_log.py`:
 
 ```python
-"""Exercise: Read the log with rpk
+r"""Exercise: Read the log with rpk
 
 Goal: explore a topic that already has messages, and fill in four answers.
 
@@ -378,7 +380,7 @@ Then use these, and change the numbers to find what you need:
 
     ./rpk topic describe read-the-log -p                      one line per partition
     ./rpk topic consume read-the-log -p 1 -o 5 -n 1           partition 1, start at offset 5, 1 message
-    ./rpk topic consume read-the-log -o start -n 5 -f '%p %o %v\\n'   partition, offset, value
+    ./rpk topic consume read-the-log -o start -n 5 -f '%p %o %v\n'   partition, offset, value
 """
 
 # 1. How many messages are in the whole topic? (add up the partitions)
@@ -433,7 +435,7 @@ Solution, as a change to the scaffold:
 
 - A log cannot grow forever. cleanup.policy=delete drops old data by age (retention.ms) or by size per partition (retention.bytes). Redpanda's default is 7 days (604800000 ms) and no size limit. -1 means keep forever.
 - Deletion works on whole segments (files), and never on the newest one, so a message can live longer than retention.ms. Offsets do not start again at 0: the log start offset moves up.
-- What it means for you: a consumer that is down for longer than the retention loses data. Retention is your time to fix a bug and read again.
+- What it means for you: a consumer that is down for longer than the retention can lose data. Retention is your time to fix a bug and read again.
 - cleanup.policy=compact keeps at least the newest message of each key. Good for "current state" topics, such as the latest price per listing. It needs keys. It runs in the background, so for a while you still see older values.
 - A message with a key and no value (null, `value=None` in Python) is a tombstone: it tells compaction to forget the key. An empty value, `b""`, is an ordinary message.
 - Change a setting on a live topic with `./rpk topic alter-config`. The number of partitions is not a setting (Stage 3).
@@ -793,7 +795,7 @@ Solution, as a change to the scaffold:
 - Hot partition: a key with few or uneven values (city, event_type) fills one partition. More partitions do not help, because one key always goes to one partition.
 - How to choose: which events must stay in order together? That id is the key. Then check that there are many different values.
 
-**Diagram:** Events with coloured booking ids falling into three partitions. All of booking 1020 lands in partition 1, in order. A second small panel, "key = city": one partition is full, two are almost empty.
+**Diagram:** Events with coloured booking ids falling into three partitions. All events of one booking (1006) land in one partition, in order. A second small panel, "key = city": the partitions get 88, 0 and 285 messages.
 
 **Worked example:** Ten messages with the key city, then `./rpk topic consume ... -f '%p %k\n'`. Real numbers from the exercise data: with the city as key, one of 4 partitions gets 243 of 373 messages (65%).
 
@@ -806,7 +808,7 @@ Solution, as a change to the scaffold:
 Scaffold, `exercises/stage3/keyed_producer.py`:
 
 ```python
-"""Exercise: Keep each booking in order
+r"""Exercise: Keep each booking in order
 
 Goal: send every event with its booking_id as the key, so all events of one booking share a partition.
 
@@ -816,7 +818,7 @@ booking can land in different partitions, and nobody can read them back in order
 A key is bytes, like the value: str(event["booking_id"]).encode()
 
 Try it:  python -m lab run keyed_producer
-Look:    ./rpk topic consume keyed-producer -o start -n 9 -f '%p %k %v\\n'
+Look:    ./rpk topic consume keyed-producer -o start -n 9 -f '%p %k %v\n'
 """
 
 import json
@@ -940,7 +942,7 @@ Solution, as a change to the scaffold:
 Scaffold, `exercises/stage3/same_partitioner.py`:
 
 ```python
-"""Exercise: Two teams, one partitioner
+r"""Exercise: Two teams, one partitioner
 
 Goal: put each booking's review in the same partition number as the booking itself.
 
@@ -954,7 +956,7 @@ confluent-kafka for Python uses another one (CRC32) unless you set the "partitio
 Set "partitioner" to "murmur2_random".
 
 Try it:  python -m lab run same_partitioner
-Look:    ./rpk topic consume same-partitioner.bookings -o start -n 5 -f '%p %k\\n'
+Look:    ./rpk topic consume same-partitioner.bookings -o start -n 5 -f '%p %k\n'
 """
 
 import json
@@ -1116,7 +1118,7 @@ Solution, as a change to the scaffold:
 Scaffold, `exercises/stage4/first_consumer.py`:
 
 ```python
-"""Exercise: The poll loop
+"""Exercise: Count events with a poll loop
 
 Goal: read the 100 messages in first-consumer and count them per event_type.
 
@@ -1843,7 +1845,7 @@ Solution, as a change to the scaffold:
 Scaffold, `exercises/stage6/first_sink.py`:
 
 ```python
-"""Exercise: From topic to table
+"""Exercise: One row per message
 
 Goal: write every message of first-sink into the DuckDB table raw_events.
 
@@ -2566,7 +2568,7 @@ Solution, as a change to the scaffold:
 
 **Sections:**
 
-- Two clocks: event time (when it happened) and processing time (when your program sees it). In this data most events arrive within 3 seconds, some take up to 4 minutes, and a few come 10 to 25 minutes late, because the phone was offline.
+- Two clocks: event time (when it happened) and processing time (when your program sees it). In this data most events arrive within 3 seconds, some take up to 4 minutes, and a few come 10 to 23 minutes late, because the phone was offline.
 - Processing time gives a different answer each time you run the job again. Event time gives the same answer. The course uses received_at as a recorded processing time, so that everybody gets the same numbers.
 - A tumbling window has a fixed size and no overlap. The start belongs to the window, the end does not.
 - Finding the window: round the time down. In DuckDB: time_bucket(INTERVAL 30 MINUTE, event_time).
@@ -2709,7 +2711,7 @@ Solution, as a change to the scaffold:
 - The price of waiting, on the course data with 15-minute windows: 0 minutes: 20 late events, 5 minutes: 10, 30 minutes: 0.
 - What to do with late events: drop and count them, put them in a side topic, or correct the window.
 - Correcting: recompute the window from the stored events and replace the row. It is idempotent. Adding to a total is not.
-- Stream engines such as Flink and Spark do this for you, with the same words. A watermark needs new events to move: when the topic goes quiet, the last window stays open.
+- Stream engines such as Flink and Spark do this for you. Their settings have other names. A watermark needs new events to move: when the topic goes quiet, the last window stays open.
 
 **Diagram:** Event time on one axis, order of arrival on the other. Dots for the events, a staircase line for the watermark, and one dot below the staircase circled as "late".
 
@@ -3075,7 +3077,7 @@ Solution, as a change to the scaffold:
 - The order in one batch: decode, send bad messages to the DLQ and flush, write events and windows in one transaction, commit the offsets last.
 - Walk the crash through each gap. The DLQ may get a message twice. That is fine: it is at least once, and people read it.
 - What to watch: lag per partition, messages in the DLQ, the time of the newest event in the table.
-- How to fix a bug after the fact: stop the consumer, deploy, rewind the group, let it run. It works because the sink is idempotent and the topic still has the data.
+- How to fix a bug after the fact: stop the consumer, deploy, rewind the group, let it run. The topic must still have the data. Remove wrong rows first: `ON CONFLICT DO NOTHING` does not change a row that is already there.
 - After this course: what was left out (Flink, Kafka Connect, Debezium and change data capture, Schema Registry, Kafka operations) and a sentence on each. Next: the capstone project.
 
 **Diagram:** The whole pipeline on one line: topic with 3 partitions, decode, a branch to the DLQ, a DuckDB box that holds events and window_revenue, and last a bookmark. Small lightning marks at the gaps, each with "repeat, harmless".
@@ -3166,7 +3168,8 @@ Solution, as a change to the scaffold:
 +    producer.flush()
 +
 +    con.execute("BEGIN")
-+    con.executemany("INSERT INTO events VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING", rows)
++    if rows:  # executemany raises on an empty list
++        con.executemany("INSERT INTO events VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING", rows)
 +    for start in {window_start(row[5], 30) for row in rows if row[1] == "booking_paid"}:
 +        con.execute("""INSERT OR REPLACE INTO window_revenue
 +            SELECT time_bucket(INTERVAL 30 MINUTE, event_time), sum(amount) FROM events

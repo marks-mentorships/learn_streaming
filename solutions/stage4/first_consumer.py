@@ -1,4 +1,4 @@
-"""Exercise: The poll loop
+"""Exercise: Count events with a poll loop
 
 Goal: read the 100 messages in first-consumer and count them per event_type.
 

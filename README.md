@@ -127,15 +127,17 @@ A quiz follows each stage.
 | 9 Batch or stream | 2 | 3 |
 | **Total (56 items)** | **20** | **36** |
 
+Each stage ends with a quiz of 8 questions, 80 in total.
+
 ## Where this course fits
 
 1. [learn_terminal](https://github.com/marks-mentorships/learn_terminal): the terminal
 2. [learn_git_github](https://github.com/marks-mentorships/learn_git_github): Git and GitHub
-3. [learn_sql](https://github.com/marks-mentorships/learn_sql): SQL
-4. [learn_python](https://github.com/marks-mentorships/learn_python): Python for data
-5. [learn_docker](https://github.com/marks-mentorships/learn_docker): Docker
+3. learn_sql: SQL
+4. learn_python: Python for data
+5. learn_docker: Docker
 6. The tool courses, such as [learn_snowflake](https://github.com/marks-mentorships/learn_snowflake), [learn_ai_agents](https://github.com/marks-mentorships/learn_ai_agents) and **Learn streaming**, this course
-7. [learn_capstone](https://github.com/marks-mentorships/learn_capstone): the capstone project
+7. learn_capstone: the capstone project
 
 ## If something goes wrong
 

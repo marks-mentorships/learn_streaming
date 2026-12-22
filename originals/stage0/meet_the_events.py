@@ -8,6 +8,8 @@ This command prints them, one JSON object per line, in the order the server rece
     python -m lab events | head -3
 
 Useful tools: wc -l, grep, sort -u, and python itself.
+
+Write your answers below, save the file, and press v in the course window.
 """
 
 # 1. How many lines does `python -m lab events` print?
