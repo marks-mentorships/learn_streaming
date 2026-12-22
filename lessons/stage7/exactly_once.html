@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>What exactly once means</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>What exactly once means</h1>
+<p>You will hear &ldquo;exactly once&rdquo;. This page shows what a Kafka transaction covers, and where it stops.</p>
+<h2>The effect, not the delivery</h2>
+<p>A message may travel twice. <strong>Exactly once</strong> means its result counts once. You already did that with an idempotent sink.</p>
+<p>Kafka adds one tool for programs that write to Kafka: the <strong>transaction</strong>.</p>
+<h2>A transactional producer</h2>
+<p>A transaction groups messages, also across topics. A reader that asks for committed messages sees all of them or none.</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>producer.init_transactions()</code></td>
+<td>once, at the start</td>
+</tr>
+<tr>
+<td><code>producer.begin_transaction()</code></td>
+<td>before the first message of a group</td>
+</tr>
+<tr>
+<td><code>producer.commit_transaction()</code></td>
+<td>all of them become visible</td>
+</tr>
+<tr>
+<td><code>producer.abort_transaction()</code></td>
+<td>none of them do</td>
+</tr>
+</tbody>
+</table>
+<p>The producer needs a <code>transactional.id</code> in its config: a fixed name for this program.</p>
+<p><img alt="A box labelled Kafka transaction around two topics, with a commit stamp. Outside the box, a DuckDB table and an email, labelled not covered." src="../../images/stage7/exactly_once/transaction_edge.png" /></p>
+<h2>Commit one, abort one</h2>
+<p>Make two demo topics:</p>
+<pre><code class="language-bash">./rpk topic create demo-tx-a demo-tx-b
+</code></pre>
+<pre><code class="language-text">TOPIC      STATUS
+demo-tx-a  OK
+demo-tx-b  OK
+</code></pre>
+<p>The first transaction is committed, the second aborted. Then two readers read <code>demo-tx-a</code>. Run this from the course folder:</p>
+<pre><code class="language-bash">python &lt;&lt;'EOF'
+from confluent_kafka import Consumer, Producer, TopicPartition
+from lab import BOOTSTRAP, batches
+
+producer = Producer({&quot;bootstrap.servers&quot;: BOOTSTRAP, &quot;transactional.id&quot;: &quot;demo-tx&quot;})
+producer.init_transactions()
+
+producer.begin_transaction()
+producer.produce(&quot;demo-tx-a&quot;, value=b&quot;room 1 booked&quot;)
+producer.produce(&quot;demo-tx-b&quot;, value=b&quot;room 1 paid&quot;)
+producer.commit_transaction()
+
+producer.begin_transaction()
+producer.produce(&quot;demo-tx-a&quot;, value=b&quot;room 2 booked&quot;)
+producer.flush()  # the message is on the broker now
+producer.abort_transaction()
+
+for level in (&quot;read_committed&quot;, &quot;read_uncommitted&quot;):
+    consumer = Consumer({&quot;bootstrap.servers&quot;: BOOTSTRAP, &quot;group.id&quot;: &quot;demo-tx-reader&quot;,
+                         &quot;enable.partition.eof&quot;: True, &quot;isolation.level&quot;: level})
+    consumer.assign([TopicPartition(&quot;demo-tx-a&quot;, 0, 0)])
+    values = [m.value().decode() for batch in batches(consumer) for m in batch]
+    print(level, values)
+    consumer.close()
+EOF
+</code></pre>
+<pre><code class="language-text">read_committed ['room 1 booked']
+read_uncommitted ['room 1 booked', 'room 2 booked']
+</code></pre>
+<p><strong>An aborted message is still in the log.</strong> A reader with <code>isolation.level</code> set to <code>read_committed</code> skips it. That is the default of this Python client.</p>
+<p><code>rpk</code> shows aborted messages unless you ask it not to:</p>
+<pre><code class="language-bash">./rpk topic consume demo-tx-a -o :end -f '%o %v\n'
+</code></pre>
+<pre><code class="language-text">1 room 1 booked
+4 room 2 booked
+</code></pre>
+<pre><code class="language-bash">./rpk topic consume demo-tx-a -o :end --read-committed -f '%o %v\n'
+</code></pre>
+<pre><code class="language-text">1 room 1 booked
+</code></pre>
+<p>The offsets have gaps. The broker also writes its own marker records into the log, to track the transaction. They take offsets, and readers do not show them. So on a topic with transactions, the high watermark is not a message count:</p>
+<pre><code class="language-bash">./rpk topic describe demo-tx-a -p
+</code></pre>
+<pre><code class="language-text">PARTITION  LEADER  EPOCH  REPLICAS  LOG-START-OFFSET  HIGH-WATERMARK
+0          0       1      [0]       0                 6
+</code></pre>
+<p>Two messages, high watermark 6. Delete the demo topics:</p>
+<pre><code class="language-bash">./rpk topic delete demo-tx-a demo-tx-b
+</code></pre>
+<h2>The fixed name</h2>
+<p><code>transactional.id</code> must stay the same when the program restarts. When a program with the same name starts, the broker shuts out the old one. If the old copy is still alive, its commit fails with this error:</p>
+<pre><code class="language-text">This instance has been fenced by a newer instance
+</code></pre>
+<p>So a half-dead program cannot finish its work next to the new one.</p>
+<h2>Where it stops</h2>
+<p>A Kafka transaction ends at the edge of Kafka. A row in DuckDB, an email or a card payment is not part of it. If the transaction aborts, a sent email stays sent. For a table outside Kafka you need an idempotent sink.</p>
+<p>So a common recipe for analytics pipelines is <strong>at-least-once delivery plus an idempotent sink</strong>.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Calling <code>init_transactions()</code> in the loop.</strong> Call it once, before the loop.</li>
+<li><strong>Catching an error and not aborting.</strong> The transaction stays open, and the next <code>begin_transaction()</code> fails.</li>
+<li><strong>Expecting <code>abort_transaction()</code> to delete messages.</strong> They stay in the log. Readers with <code>read_committed</code> skip them.</li>
+<li><strong>Thinking the transaction protects your database.</strong> It only covers Kafka.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

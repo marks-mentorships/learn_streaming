@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Idempotent consumers</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Idempotent consumers</h1>
+<p>With at least once, a message can reach your sink twice. This page shows three ways to get the same result anyway.</p>
+<h2>Idempotent</h2>
+<p>An operation is <strong>idempotent</strong> when doing it twice gives the same result as doing it once.</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Twice gives</th>
+<th>Idempotent?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>set booking 1001 to paid</td>
+<td>paid</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>add 100,000 to revenue</td>
+<td>200,000</td>
+<td>no</td>
+</tr>
+<tr>
+<td>insert a row into a table with no key</td>
+<td>two rows</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="The same message arrives twice at three doors. Door 1 checks a list of ids and skips the second copy. Door 2 compares two times and changes nothing. Door 3 keeps the bookmark in the same box as the rows." src="../../images/stage7/idempotent_consumers/three_doors.png" /></p>
+<p>The examples below use a list of extras and prices, in DuckDB in memory. To run them, put these two lines at the top of a file such as <code>demo.py</code>, add the blocks below in order, and run <code>python demo.py</code>:</p>
+<pre><code class="language-python">import duckdb
+
+con = duckdb.connect()  # in memory, gone when the program ends
+</code></pre>
+<h2>Pattern 1: a key for each event</h2>
+<p>Give the table a <strong>primary key</strong>: a column that cannot hold the same value twice. An event id is a good one. Then tell the INSERT to skip a row whose key is there.</p>
+<pre><code class="language-python">rows = [[&quot;p-1&quot;, &quot;clean&quot;, 100_000], [&quot;p-2&quot;, &quot;breakfast&quot;, 80_000], [&quot;p-3&quot;, &quot;pickup&quot;, 150_000]]
+
+con.execute(&quot;CREATE TABLE plain (id VARCHAR, item VARCHAR, price BIGINT)&quot;)
+con.execute(&quot;CREATE TABLE keyed (id VARCHAR PRIMARY KEY, item VARCHAR, price BIGINT)&quot;)
+for attempt in (1, 2):
+    con.executemany(&quot;INSERT INTO plain VALUES (?, ?, ?)&quot;, rows)
+    con.executemany(&quot;INSERT INTO keyed VALUES (?, ?, ?) ON CONFLICT DO NOTHING&quot;, rows)
+    print(&quot;insert&quot;, attempt,
+          &quot;plain:&quot;, con.execute(&quot;SELECT count(*) FROM plain&quot;).fetchone()[0],
+          &quot;keyed:&quot;, con.execute(&quot;SELECT count(*) FROM keyed&quot;).fetchone()[0])
+</code></pre>
+<pre><code class="language-text">insert 1 plain: 3 keyed: 3
+insert 2 plain: 6 keyed: 3
+</code></pre>
+<ul>
+<li><code>PRIMARY KEY</code> makes a second row with the same id an error.</li>
+<li><code>ON CONFLICT DO NOTHING</code> turns that error into a skip.</li>
+</ul>
+<p><code>ON CONFLICT</code> needs the key. Using it on the table <code>plain</code> raises this error:</p>
+<pre><code class="language-text">BinderException Binder Error: There are no UNIQUE/PRIMARY KEY constraints that refer to this table, specify ON CONFLICT columns manually
+</code></pre>
+<p>This also removes repeats that the app sent itself, because both copies carry the same event id.</p>
+<h2>Pattern 2: an upsert that checks the time</h2>
+<p>A current-state table has one row per thing. A new event changes the row. This is an <strong>upsert</strong>: insert, or update if the key is there.</p>
+<p>Events do not always arrive in the order they happened. So change the row only when the incoming event is newer.</p>
+<pre><code class="language-python">con.execute(&quot;CREATE TABLE price (listing_id INTEGER PRIMARY KEY, price BIGINT, changed VARCHAR)&quot;)
+upsert = &quot;&quot;&quot;INSERT INTO price VALUES (?, ?, ?)
+    ON CONFLICT (listing_id) DO UPDATE SET price = excluded.price, changed = excluded.changed
+    WHERE excluded.changed &gt; price.changed&quot;&quot;&quot;
+for row in ([7, 450_000, &quot;10:00&quot;], [7, 600_000, &quot;10:30&quot;], [7, 500_000, &quot;10:15&quot;]):
+    con.execute(upsert, row)
+    print(&quot;in&quot;, row, &quot;-&gt; table&quot;, con.execute(&quot;SELECT * FROM price&quot;).fetchone())
+</code></pre>
+<pre><code class="language-text">in [7, 450000, '10:00'] -&gt; table (7, 450000, '10:00')
+in [7, 600000, '10:30'] -&gt; table (7, 600000, '10:30')
+in [7, 500000, '10:15'] -&gt; table (7, 600000, '10:30')
+</code></pre>
+<ul>
+<li><code>ON CONFLICT (listing_id) DO UPDATE SET</code> says what to change when the key is there.</li>
+<li><code>excluded</code> is the row that wanted to come in. <code>price.</code> is the row already in the table.</li>
+<li><code>WHERE</code> decides. The 10:15 price arrived last, but it is older, so nothing changed.</li>
+</ul>
+<h2>Pattern 3: offsets inside the sink</h2>
+<p>Sometimes messages have no id. Then save the rows <strong>and</strong> the position in the same database, in one <strong>transaction</strong>: a group of changes that all happen or none do.</p>
+<pre><code class="language-python">con.execute(&quot;BEGIN&quot;)
+con.execute(&quot;INSERT INTO plain VALUES ('p-4', 'late checkout', 200000)&quot;)
+print(&quot;inside the transaction:&quot;, con.execute(&quot;SELECT count(*) FROM plain&quot;).fetchone()[0])
+con.execute(&quot;ROLLBACK&quot;)
+print(&quot;after ROLLBACK:&quot;, con.execute(&quot;SELECT count(*) FROM plain&quot;).fetchone()[0])
+</code></pre>
+<pre><code class="language-text">inside the transaction: 7
+after ROLLBACK: 6
+</code></pre>
+<p><code>COMMIT</code> keeps the changes. <code>ROLLBACK</code>, or a crash before <code>COMMIT</code>, undoes all of them.</p>
+<p><img alt="One DuckDB transaction holds two tables, deliveries and kafka_offsets. A crash before COMMIT undoes both. At start the consumer reads kafka_offsets and assigns itself to those positions." src="../../images/stage7/idempotent_consumers/one_box.png" /></p>
+<p>The sink then works like this:</p>
+<ol>
+<li>
+<p>At the start, read the saved positions from your offsets table into a dict <code>{partition: next_offset}</code>. <code>fetchall()</code> returns a list of pairs, and <code>dict()</code> turns pairs into a dict:</p>
+<p><code>python
+print(dict(con.execute("SELECT * FROM (VALUES (0, 12), (1, 9))").fetchall()))</code></p>
+<p><code>text
+{0: 12, 1: 9}</code></p>
+</li>
+<li>
+<p>Tell the consumer where to start, with <code>assign()</code> in place of <code>subscribe()</code>. Each <code>TopicPartition(topic, partition, offset)</code> is one start position.</p>
+</li>
+<li>For each batch: <code>BEGIN</code>, write the rows, write the positions, <code>COMMIT</code>.</li>
+</ol>
+<p>The position to save is the <strong>next</strong> offset to read: the last message&rsquo;s offset + 1.</p>
+<p>The consumer group is no longer the bookmark. Your table is.</p>
+<h2>Which one when</h2>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Use it for</th>
+<th>Rewind (read old messages again)</th>
+<th>Repeats that are already in the topic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1: event key</td>
+<td>tables of events</td>
+<td>safe</td>
+<td>stored once</td>
+</tr>
+<tr>
+<td>2: upsert with a time check</td>
+<td>current-state tables</td>
+<td>safe</td>
+<td>change nothing</td>
+</tr>
+<tr>
+<td>3: offsets in the sink</td>
+<td>messages with no id</td>
+<td>rewinding the group does nothing, the table holds the position</td>
+<td>kept</td>
+</tr>
+</tbody>
+</table>
+<p>Pattern 3 writes nothing twice after a crash. It cannot tell that two messages in the topic are the same event.</p>
+<p>In a data warehouse the same ideas are called <code>MERGE</code>, and incremental models with a unique key.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Adding <code>PRIMARY KEY</code> and running <code>again</code>.</strong> <code>CREATE TABLE IF NOT EXISTS</code> does not change a table that exists. Use <code>python -m lab run</code>, which starts fresh.</li>
+<li><strong>Letting the last arrival win.</strong> <code>INSERT OR REPLACE</code> does that. An old event can overwrite a newer one.</li>
+<li><strong>Saving the last offset read.</strong> Save that offset + 1, or the last message is read again.</li>
+<li><strong>Writing the rows and the offsets in two transactions.</strong> A crash can fall between them again.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

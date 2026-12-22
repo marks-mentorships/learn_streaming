@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>At most once, at least once</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>At most once, at least once</h1>
+<p>A program can die at any line. This page shows what that does to a sink, and which order of steps you can repair.</p>
+<h2>Two steps, two systems</h2>
+<p>Every sink does two things with a batch:</p>
+<ol>
+<li><strong>Write the result</strong>, here rows in DuckDB.</li>
+<li><strong>Save the offset</strong>: commit it to the consumer group, on the broker.</li>
+</ol>
+<p>The two go to two different systems. Neither knows about the other. So a crash can fall between them, and then one step is done and the other is not.</p>
+<p><img alt="Two timelines. Top, at most once: commit the offset, then a crash, and write rows never happens, so the batch is lost. Bottom, at least once: write rows, then a crash before the commit, so after the restart the rows are written again." src="../../images/stage7/delivery_guarantees/two_orders.png" /></p>
+<h2>The order decides what a crash does</h2>
+<table>
+<thead>
+<tr>
+<th>Order</th>
+<th>Name</th>
+<th>A crash between the steps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>commit offset, then write</td>
+<td><strong>at most once</strong></td>
+<td>loses the batch</td>
+</tr>
+<tr>
+<td>write, then commit offset</td>
+<td><strong>at least once</strong></td>
+<td>repeats the batch</td>
+</tr>
+</tbody>
+</table>
+<p>At most once: the bookmark is already past the batch. The restarted program starts after messages that were never written.</p>
+<p>At least once: the bookmark is still before the batch. The restarted program reads it again and writes it again.</p>
+<h2>Automatic commit can do either</h2>
+<p>The Python client commits by itself unless you turn it off: <code>enable.auto.commit</code> is <code>True</code>, every 5 seconds. It commits the position of the messages it has handed to your program. It does not ask whether you have written them.</p>
+<ul>
+<li>It commits, then you crash before the write: the messages are lost.</li>
+<li>You write, then crash before the next commit: the messages come again.</li>
+</ul>
+<p>Which one you get depends on the moment. That is why the sinks in this course set <code>"enable.auto.commit": False</code> and call <code>consumer.commit()</code> themselves.</p>
+<h2>Choose repeats, not losses</h2>
+<p>A repeated row can be found and removed, or never stored twice. A lost row leaves no trace. You can only repair it if somebody notices and rewinds the group while the messages are still in the topic.</p>
+<p>So choose at least once, and make repeats harmless. The next page does the second part.</p>
+<h2>The producer has the same problem</h2>
+<p>A producer sends a message and the answer from the broker gets lost. It sends again. Now the topic can hold the message twice.</p>
+<p><code>"enable.idempotence": True</code> in the producer&rsquo;s config stops that for the client&rsquo;s own retries. It does not know that your app called <code>produce()</code> twice. Those are two messages, and both are stored.</p>
+<h2>See a loss happen</h2>
+<p><code>lab.crash_point("name")</code> marks a line in a program. It does nothing in a normal run. With <code>--crash name:2</code> the lab kills the program there on the 2nd pass, like a power cut.</p>
+<p>The next exercise, <code>commit_order</code>, is a sink that commits first. Run it before you change it:</p>
+<pre><code class="language-bash">python -m lab run commit_order --crash between:2
+</code></pre>
+<pre><code class="language-text">commit_order: fresh topics, groups and sink
+CRASH at between, pass 2
+</code></pre>
+<p>It died in the 2nd batch, after the commit and before the write. Now start it again. <code>again</code> does not reset anything:</p>
+<pre><code class="language-bash">python -m lab again commit_order
+</code></pre>
+<p>It waits about 6 seconds, until the broker gives up on the dead consumer. Then it prints:</p>
+<pre><code class="language-text">(292, 277)
+</code></pre>
+<p>The table has 292 rows and 277 different events. There are 373 events, so 96 are gone. The program ended normally. Ask the broker about the group:</p>
+<pre><code class="language-bash">./rpk group describe commit-order
+</code></pre>
+<pre><code class="language-text">GROUP                  commit-order
+COORDINATOR-NODE       0
+COORDINATOR-PARTITION  __consumer_offsets/0
+STATE                  Empty
+BALANCER               
+MEMBERS                0
+TOTAL-LAG              0
+
+TOPIC         PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST
+commit-order  0          392             0                 392             0                           
+</code></pre>
+<p>Lag 0: the group says everything was handled. Nothing reported an error.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Trusting lag 0.</strong> Lag compares offsets. It does not look at your table.</li>
+<li><strong>Leaving automatic commit on in a sink.</strong> Then you do not choose the order.</li>
+<li><strong>Thinking <code>enable.idempotence</code> removes all duplicates.</strong> It only covers the client&rsquo;s own retries.</li>
+<li><strong>Removing <code>crash_point</code> in the exercise.</strong> The check needs it between the two steps.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

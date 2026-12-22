@@ -1,0 +1,113 @@
+topic: stage7
+questions:
+  - id: stage7_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A sink commits the offset, then writes the rows. It crashes between the two and is restarted. What happens to that batch?"
+    options:
+      a: "It is missing from the table"
+      b: "It is written to the table twice over"
+      c: "It is read again and then written once"
+      d: "It stays on the broker as lag for the group"
+    answer: a
+    explanation: |
+      The committed offset is already past the batch, so the restarted program starts after it. This is at most once.
+    related_item: commit_order
+
+  - id: stage7_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A sink writes rows with a plain INSERT into a table with no key, then commits the offset. It crashes between the two and restarts. What happens to that batch?"
+    options:
+      a: "It is lost, because it was not committed"
+      b: "Its rows are in the table twice"
+      c: "DuckDB removes the first copy on restart"
+      d: "The broker skips it because it was read"
+    answer: b
+    explanation: |
+      The offset was not committed, so the batch is read and written again. This is at least once. The table needs a key, or another pattern, to stay correct.
+    related_item: delivery_guarantees
+
+  - id: stage7_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A sink may handle a message twice. Which operation can it safely repeat?"
+    options:
+      a: "Add the amount to the day's revenue"
+      b: "Add 1 to the count of paid bookings"
+      c: "Set booking 1001's status to paid"
+      d: "Insert a row into a table with no key"
+    answer: c
+    explanation: |
+      Setting a value twice gives the same result as setting it once. Adding or inserting changes the result each time.
+    related_item: idempotent_consumers
+
+  - id: stage7_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You add `ON CONFLICT DO NOTHING` to an INSERT, so that a repeated event is skipped. What does the table need?"
+    options:
+      a: "An index on the column with the Kafka offset"
+      b: "A `WHERE` clause that compares the event times"
+      c: "Automatic commit turned on in the consumer"
+      d: "A primary key or unique event id column"
+    answer: d
+    explanation: |
+      A conflict only happens when the table has a key that a new row can break. On a table with no key, DuckDB refuses the statement.
+    related_item: dedupe_sink
+
+  - id: stage7_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A phone was offline, so `booking_created` arrives after `booking_paid`. The sink uses `INSERT OR REPLACE` by booking id. What status does the table show?"
+    options:
+      a: "created, the last one to arrive"
+      b: "paid, because it happened later"
+      c: "Both, as two rows for the booking"
+      d: "Neither, the second insert fails"
+    answer: a
+    explanation: |
+      `INSERT OR REPLACE` keeps the last arrival. Arrival order is not event order, so compare the event times in an upsert.
+    related_item: safe_upsert
+
+  - id: stage7_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A sink saves rows and next offsets in one DuckDB transaction and starts from the saved offsets. Why can the two never disagree?"
+    options:
+      a: "The broker checks the table before each batch"
+      b: "Either both changes are saved or neither is"
+      c: "DuckDB never crashes while a batch is written"
+      d: "The group commits the offset a second time"
+    answer: b
+    explanation: |
+      A crash before `COMMIT` undoes the rows and the offsets together. The restarted program reads the old offsets and does that batch again.
+    related_item: offsets_in_sink
+
+  - id: stage7_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A producer sends a message in a transaction and then aborts it. What does a consumer with `isolation.level` `read_committed` see?"
+    options:
+      a: "The message, with an aborted flag set on it"
+      b: "An error at the offset of that message"
+      c: "Nothing, it skips the message"
+      d: "The message, after a short delay"
+    answer: c
+    explanation: |
+      The aborted message stays in the log, but a `read_committed` reader skips it. A `read_uncommitted` reader gets it.
+    related_item: all_or_nothing
+
+  - id: stage7_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A program sends an email inside a Kafka transaction and then aborts the transaction. What happens to the email?"
+    options:
+      a: "The broker calls it back from the mail server"
+      b: "It waits in the topic until the next commit"
+      c: "It is sent only to readers of committed data"
+      d: "It stays sent"
+    answer: d
+    explanation: |
+      A Kafka transaction covers messages and offsets in Kafka only. An email, a payment or a database row outside Kafka is not undone.
+    related_item: exactly_once
