@@ -4,6 +4,6 @@
 
 An **event** is a fact with a time. A **stream** is a list of events that never ends. New events go at the end.
 
-![A log of seven booking events, numbered 0 to 6 in the order they arrived. The booking app adds events at the end. Two readers, a revenue table and alerts, each point at a different event.](../../images/stage0/welcome/one_log_two_readers.png)
+![Part of a log: seven booking events, numbered 36 to 42 in the order they arrived. Event evt-0034 arrived late, after evt-0040. The booking app adds events at the end. Two readers, a revenue table and alerts, each point at a different event.](../../images/stage0/welcome/one_log_two_readers.png)
 
 Press `n` to move on.
