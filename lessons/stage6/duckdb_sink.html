@@ -35,24 +35,39 @@ con.execute(&quot;CREATE OR REPLACE TABLE t (n INTEGER)&quot;)
 start = time.perf_counter()
 for row in rows:
     con.execute(&quot;INSERT INTO t VALUES (?)&quot;, row)
-print(f&quot;one transaction per row:  {time.perf_counter() - start:.2f} s&quot;)
+print(f&quot;one transaction per row: {time.perf_counter() - start:.2f} s&quot;)
+
+con.execute(&quot;CREATE OR REPLACE TABLE t (n INTEGER)&quot;)
+start = time.perf_counter()
+con.execute(&quot;BEGIN&quot;)
+for row in rows:
+    con.execute(&quot;INSERT INTO t VALUES (?)&quot;, row)
+con.execute(&quot;COMMIT&quot;)
+print(f&quot;one transaction:         {time.perf_counter() - start:.2f} s&quot;)
 
 con.execute(&quot;CREATE OR REPLACE TABLE t (n INTEGER)&quot;)
 start = time.perf_counter()
 con.execute(&quot;BEGIN&quot;)
 con.executemany(&quot;INSERT INTO t VALUES (?)&quot;, rows)
 con.execute(&quot;COMMIT&quot;)
-print(f&quot;one transaction in total: {time.perf_counter() - start:.2f} s&quot;)
+print(f&quot;and executemany:         {time.perf_counter() - start:.2f} s&quot;)
 </code></pre>
 <pre><code class="language-bash">mkdir -p data
 python data/demo_speed.py
 </code></pre>
-<pre><code class="language-text">one transaction per row:  1.26 s
-one transaction in total: 0.28 s
+<pre><code class="language-text">one transaction per row: 0.66 s
+one transaction:         0.44 s
+and executemany:         0.21 s
 </code></pre>
-<p>Your times will differ. The second one should be clearly shorter.</p>
+<p>Your times will differ from run to run.</p>
 <ul>
-<li>Each <code>?</code> is a place for one value. <code>execute</code> takes one list of values.</li>
+<li>The second way commits once, not 2000 times.</li>
+<li>
+<p>The third way also replaces 2000 <code>execute</code> calls with one <code>executemany</code> call. In this test that saves the most.</p>
+</li>
+<li>
+<p>Each <code>?</code> is a place for one value. <code>execute</code> takes one list of values.</p>
+</li>
 <li><code>executemany</code> takes a list of lists and inserts them all.</li>
 </ul>
 <p>A sink usually writes when a batch is full, or when it has waited long enough. Bigger batches mean less work and a longer delay before a row appears.</p>
@@ -173,7 +188,14 @@ EOF
 <li>It only works while the raw table has no row loaded twice.</li>
 <li>It does not work for transactional or compacted topics. Those have gaps of their own.</li>
 </ul>
-<p>The course data gives rows of the same shape. In the topic <code>micro-batch</code>, partition 0 starts with <code>evt-0002</code> and <code>evt-0007</code>. After the second exercise of this stage, their raw rows are:</p>
+<p>The course data gives rows of the same shape. In the topic <code>micro-batch</code>, partition 0 starts with these two messages:</p>
+<pre><code class="language-bash">python -m lab reset micro_batch
+./rpk topic consume micro-batch -p 0 -o 0 -n 2 -f '%o %v\n'
+</code></pre>
+<pre><code class="language-text">0 {&quot;event_id&quot;: &quot;evt-0002&quot;, &quot;event_type&quot;: &quot;booking_created&quot;, &quot;booking_id&quot;: 1105, &quot;user_id&quot;: 76, &quot;listing_id&quot;: 26, &quot;city&quot;: &quot;Hanoi&quot;, &quot;amount&quot;: 3600000, &quot;event_time&quot;: &quot;2026-03-02T09:01:08Z&quot;, &quot;received_at&quot;: &quot;2026-03-02T09:01:10Z&quot;}
+1 {&quot;event_id&quot;: &quot;evt-0007&quot;, &quot;event_type&quot;: &quot;booking_created&quot;, &quot;booking_id&quot;: 1110, &quot;user_id&quot;: 32, &quot;listing_id&quot;: 3, &quot;city&quot;: &quot;Hanoi&quot;, &quot;amount&quot;: 1050000, &quot;event_time&quot;: &quot;2026-03-02T09:06:12Z&quot;, &quot;received_at&quot;: &quot;2026-03-02T09:06:13Z&quot;}
+</code></pre>
+<p>After the second exercise of this stage, their raw rows are:</p>
 <pre><code class="language-text">┌──────────┬────────────┬─────────┬─────────────────┬──────────────┐
 │ event_id │ booking_id │ amount  │ kafka_partition │ kafka_offset │
 │ varchar  │   int32    │  int64  │      int32      │    int64     │

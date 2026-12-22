@@ -31,14 +31,22 @@ con.execute("CREATE OR REPLACE TABLE t (n INTEGER)")
 start = time.perf_counter()
 for row in rows:
     con.execute("INSERT INTO t VALUES (?)", row)
-print(f"one transaction per row:  {time.perf_counter() - start:.2f} s")
+print(f"one transaction per row: {time.perf_counter() - start:.2f} s")
+
+con.execute("CREATE OR REPLACE TABLE t (n INTEGER)")
+start = time.perf_counter()
+con.execute("BEGIN")
+for row in rows:
+    con.execute("INSERT INTO t VALUES (?)", row)
+con.execute("COMMIT")
+print(f"one transaction:         {time.perf_counter() - start:.2f} s")
 
 con.execute("CREATE OR REPLACE TABLE t (n INTEGER)")
 start = time.perf_counter()
 con.execute("BEGIN")
 con.executemany("INSERT INTO t VALUES (?)", rows)
 con.execute("COMMIT")
-print(f"one transaction in total: {time.perf_counter() - start:.2f} s")
+print(f"and executemany:         {time.perf_counter() - start:.2f} s")
 ```
 
 ```bash
@@ -47,11 +55,15 @@ python data/demo_speed.py
 ```
 
 ```text
-one transaction per row:  1.26 s
-one transaction in total: 0.28 s
+one transaction per row: 0.66 s
+one transaction:         0.44 s
+and executemany:         0.21 s
 ```
 
-Your times will differ. The second one should be clearly shorter.
+Your times will differ from run to run.
+
+- The second way commits once, not 2000 times.
+- The third way also replaces 2000 `execute` calls with one `executemany` call. In this test that saves the most.
 
 - Each `?` is a place for one value. `execute` takes one list of values.
 - `executemany` takes a list of lists and inserts them all.
@@ -199,7 +211,19 @@ EOF
 - It only works while the raw table has no row loaded twice.
 - It does not work for transactional or compacted topics. Those have gaps of their own.
 
-The course data gives rows of the same shape. In the topic `micro-batch`, partition 0 starts with `evt-0002` and `evt-0007`. After the second exercise of this stage, their raw rows are:
+The course data gives rows of the same shape. In the topic `micro-batch`, partition 0 starts with these two messages:
+
+```bash
+python -m lab reset micro_batch
+./rpk topic consume micro-batch -p 0 -o 0 -n 2 -f '%o %v\n'
+```
+
+```text
+0 {"event_id": "evt-0002", "event_type": "booking_created", "booking_id": 1105, "user_id": 76, "listing_id": 26, "city": "Hanoi", "amount": 3600000, "event_time": "2026-03-02T09:01:08Z", "received_at": "2026-03-02T09:01:10Z"}
+1 {"event_id": "evt-0007", "event_type": "booking_created", "booking_id": 1110, "user_id": 32, "listing_id": 3, "city": "Hanoi", "amount": 1050000, "event_time": "2026-03-02T09:06:12Z", "received_at": "2026-03-02T09:06:13Z"}
+```
+
+After the second exercise of this stage, their raw rows are:
 
 ```text
 ┌──────────┬────────────┬─────────┬─────────────────┬──────────────┐

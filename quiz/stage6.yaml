@@ -76,9 +76,9 @@ questions:
     prompt: "The raw table holds one booking_paid event of 500000 twice, and a second booking_paid event of 500000 once. What does sum(amount) give, and what is the true total?"
     options:
       a: "It gives 1000000, but true is 1500000"
-      b: "It gives 1500000, true is 500000"
-      c: "It gives 1500000, true is 1000000"
-      d: "It gives 1000000, true is 500000"
+      b: "It gives 1500000, but true is 500000"
+      c: "It gives 1500000, but true is 1000000"
+      d: "It gives 1000000, but true is 500000"
     answer: c
     explanation: |
       Three rows add up to 1500000, but only two events happened. Keep each event_id once before the sum. sum(DISTINCT amount) would give 500000, which is also wrong.
@@ -110,4 +110,4 @@ questions:
     answer: b
     explanation: |
       From offset 0 to 4 there are five offsets and four rows. The message at offset 3 is not in the table.
-    related_item: first_sink
+    related_item: duckdb_sink
