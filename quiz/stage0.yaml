@@ -1,0 +1,113 @@
+topic: stage0_setup
+questions:
+  - id: stage0_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Booking 1020 was created, then paid. What does a stream keep that a bookings table does not?"
+    options:
+      a: "Both changes, as two separate events"
+      b: "Only the newest status, in one row"
+      c: "Only the first status, never later ones"
+      d: "A nightly copy of the bookings table"
+    answer: a
+    explanation: |
+      An event is a fact with a time. The stream keeps every change. The table keeps the latest state, so the older value is gone.
+    related_item: welcome
+
+  - id: stage0_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "The revenue job is stopped for an hour. The booking app keeps sending events. What happens?"
+    options:
+      a: "The app waits until the job is running again before it sends more"
+      b: "The broker keeps them, and the job can read them later"
+      c: "The broker drops every event that no consumer reads at once"
+      d: "The app stores the events in the job's DuckDB file"
+    answer: b
+    explanation: |
+      The broker keeps the messages for as long as the topic is set to keep them. Producers and consumers do not wait for each other.
+    related_item: welcome
+
+  - id: stage0_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A Python script runs on your computer, outside Docker. Which broker address does it use?"
+    options:
+      a: "redpanda:9092, the name of the service"
+      b: "127.0.0.1:9092, the port inside the container"
+      c: "127.0.0.1:19092, the published port"
+      d: "redpanda:19092, the name with the outside port"
+    answer: c
+    explanation: |
+      The broker publishes port 19092 on 127.0.0.1. The name redpanda exists only inside Docker's network.
+    related_item: start_redpanda
+
+  - id: stage0_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A program in a second container, on the same Docker network, reads from the broker. Which address does it use?"
+    options:
+      a: "127.0.0.1:19092, as on your computer"
+      b: "127.0.0.1:9092, inside Docker"
+      c: "localhost:19092, on every container"
+      d: "redpanda:9092, the service name"
+    answer: d
+    explanation: |
+      Inside a container, 127.0.0.1 means that container itself. Containers reach the broker by its name, redpanda, on port 9092.
+    related_item: start_redpanda
+
+  - id: stage0_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You have topics with messages. You run `docker compose stop`, and later `docker compose up -d --wait`. What do you find?"
+    options:
+      a: "The same topics with their messages"
+      b: "The same topics, now all empty"
+      c: "A new broker without any topics"
+      d: "Only the messages that a consumer had not read"
+    answer: a
+    explanation: |
+      `stop` keeps the container and its data. `docker compose down -v` deletes both, so after it the broker is new.
+    related_item: start_redpanda
+
+  - id: stage0_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You made an extra message by hand in an exercise's topic. Which command runs your file and keeps that message?"
+    options:
+      a: "`python -m lab run <exercise>`"
+      b: "`python -m lab again <exercise>`"
+      c: "`python -m lab reset <exercise>`"
+      d: "`docker compose up -d --force-recreate`"
+    answer: b
+    explanation: |
+      `again` runs your file without a reset. `run` resets the exercise first: its topics, groups and DuckDB file. `reset` only resets and does not run your file.
+    related_item: start_redpanda
+
+  - id: stage0_07
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Two lines in the stream have the same event_id. What is the most likely reason?"
+    options:
+      a: "Two different bookings happened in the same second"
+      b: "The booking was first created and then paid"
+      c: "One event was delivered twice"
+      d: "The table was copied again during the night"
+    answer: c
+    explanation: |
+      event_id names one event. The same id twice means the same event was delivered twice. A payment is a new event with its own id.
+    related_item: meet_the_events
+
+  - id: stage0_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The first event to reach the server did not happen first. How can that be?"
+    options:
+      a: "The broker sorts messages by booking_id before it stores them"
+      b: "Events get their times from the consumer that reads them"
+      c: "A stream is ordered by amount, so small bookings come first"
+      d: "An event can take longer to travel than a later one"
+    answer: d
+    explanation: |
+      A stream is in order of arrival. A slow phone or network can delay one event, so a newer event gets there first.
+    related_item: meet_the_events

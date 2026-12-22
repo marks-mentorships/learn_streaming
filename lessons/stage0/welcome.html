@@ -12,11 +12,98 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </head>
 <body>
 <h1>What a stream is</h1>
-<blockquote>
-<p>Placeholder. The stage 0 builder replaces this page. It only proves that the lesson and drawing build works.</p>
-</blockquote>
-<p>An <strong>event</strong> is a fact with a time. A <strong>stream</strong> is a list of events that never ends. New events go at the end.</p>
+<p>This course teaches <strong>event streaming</strong>. You are An, the analyst at a small homestay booking app. Until now you got a copy of the bookings table every night. Now the app sends you every booking as it happens. Linh, the founder, asks for numbers in real time. Tuan, the engineer, owns the app.</p>
+<h2>An event is a fact with a time</h2>
+<p>An <strong>event</strong> is something that happened, plus when it happened. &ldquo;Booking 1105 was created at 09:01:08&rdquo; is an event. The app sends it as JSON:</p>
+<pre><code class="language-json">{&quot;event_id&quot;: &quot;evt-0002&quot;, &quot;event_type&quot;: &quot;booking_created&quot;, &quot;booking_id&quot;: 1105, &quot;user_id&quot;: 76, &quot;listing_id&quot;: 26, &quot;city&quot;: &quot;Hanoi&quot;, &quot;amount&quot;: 3600000, &quot;event_time&quot;: &quot;2026-03-02T09:01:08Z&quot;, &quot;received_at&quot;: &quot;2026-03-02T09:01:10Z&quot;}
+</code></pre>
+<ul>
+<li><code>event_id</code> names this one event.</li>
+<li><code>event_type</code> is <code>booking_created</code>, <code>booking_paid</code> or <code>booking_cancelled</code>.</li>
+<li><code>amount</code> is the price in Vietnamese dong.</li>
+<li>There are two times. One is when it happened. The other is when the server got it. Both are in UTC.</li>
+</ul>
+<p>A <strong>stream</strong> is a list of events that never ends. New events go at the end.</p>
+<h2>A table and a stream</h2>
+<p>A table keeps the latest state: one row per booking, and a new status replaces the old one. A stream keeps every change, in the order the changes arrived. You can rebuild the table from the stream. You cannot rebuild the stream from the table, because the old values are gone.</p>
+<h2>Who writes and who reads</h2>
+<ul>
+<li>The <strong>producer</strong> is the program that writes events. Here it is the booking app.</li>
+<li>The <strong>broker</strong> is the program that keeps them. You run one in the next lesson.</li>
+<li>A <strong>consumer</strong> is a program that reads them, such as the analytics job.</li>
+</ul>
+<p>A <strong>message</strong> is what the broker carries. The JSON inside it describes the event. Producers and consumers do not wait for each other. The app keeps writing while a report is stopped. Each consumer keeps its own place.</p>
 <p><img alt="Part of a log: seven booking events, numbered 36 to 42 in the order they arrived. Event evt-0034 arrived late, after evt-0040. The booking app adds events at the end. Two readers, a revenue table and alerts, each point at a different event." src="../../images/stage0/welcome/one_log_two_readers.png" /></p>
+<h2>Worked example: one booking</h2>
+<p>The course makes its own booking events. Every computer gets the same ones. You can print them before you start the broker. Open a second terminal tab for your commands (Mac: <strong>Cmd + T</strong>, Windows Terminal: <strong>Ctrl + Shift + D</strong>) and run:</p>
+<pre><code class="language-bash">cd ~/learn_streaming
+source .venv/bin/activate
+python -m lab events | grep '&quot;booking_id&quot;: 1020'
+</code></pre>
+<pre><code>{&quot;event_id&quot;: &quot;evt-0018&quot;, &quot;event_type&quot;: &quot;booking_paid&quot;, &quot;booking_id&quot;: 1020, &quot;user_id&quot;: 9, &quot;listing_id&quot;: 36, &quot;city&quot;: &quot;Hanoi&quot;, &quot;amount&quot;: 1350000, &quot;event_time&quot;: &quot;2026-03-02T09:11:22Z&quot;, &quot;received_at&quot;: &quot;2026-03-02T09:13:58Z&quot;}
+{&quot;event_id&quot;: &quot;evt-0014&quot;, &quot;event_type&quot;: &quot;booking_created&quot;, &quot;booking_id&quot;: 1020, &quot;user_id&quot;: 9, &quot;listing_id&quot;: 36, &quot;city&quot;: &quot;Hanoi&quot;, &quot;amount&quot;: 1350000, &quot;event_time&quot;: &quot;2026-03-02T09:10:20Z&quot;, &quot;received_at&quot;: &quot;2026-03-02T09:26:49Z&quot;}
+</code></pre>
+<p>The lines are in the order the server received them. The booking was created at 09:10:20 and paid at 09:11:22. But the &ldquo;paid&rdquo; event reached the server first, at 09:13:58. The &ldquo;created&rdquo; event came at 09:26:49.</p>
+<p>What would a table show if it kept whatever arrived last? It would say &ldquo;created&rdquo; for a booking that is paid. Real streams do this. They also deliver some events twice: two lines with the same <code>event_id</code>.</p>
+<p>Three tools help you look at the data:</p>
+<pre><code class="language-bash">python -m lab events | grep -c '&quot;city&quot;: &quot;Hue&quot;'
+python -m lab events | grep -o '&quot;city&quot;: &quot;[^&quot;]*&quot;' | sort -u
+python -m lab events | grep '&quot;booking_id&quot;: 1020' | wc -l
+</code></pre>
+<pre><code>30
+&quot;city&quot;: &quot;Da Nang&quot;
+&quot;city&quot;: &quot;Hanoi&quot;
+&quot;city&quot;: &quot;Hoi An&quot;
+&quot;city&quot;: &quot;Hue&quot;
+       2
+</code></pre>
+<ul>
+<li><code>grep -c</code> counts the matching lines.</li>
+<li><code>grep -o</code> prints only the matching part, and <code>sort -u</code> keeps each value once.</li>
+<li><code>wc -l</code> counts lines. On WSL it prints <code>2</code> without the leading spaces.</li>
+</ul>
+<h2>What this course builds</h2>
+<p>Booking events go into a topic on <strong>Redpanda</strong>, a broker that speaks the Kafka protocol. Your Python consumers read them and load them into a DuckDB table.</p>
+<p>Not in this course: Flink, Kafka Connect, Schema Registry, and running a real cluster.</p>
+<h2>How the course works</h2>
+<p>You use two terminal tabs. The course runs in the first tab. You work in the second.</p>
+<table>
+<thead>
+<tr>
+<th>Key in the course tab</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>l</code></td>
+<td>Open the lesson in your browser</td>
+</tr>
+<tr>
+<td><code>v</code></td>
+<td>Check your work</td>
+</tr>
+<tr>
+<td><code>h</code></td>
+<td>Show the hints</td>
+</tr>
+<tr>
+<td><code>n</code></td>
+<td>Next item</td>
+</tr>
+<tr>
+<td><code>x</code></td>
+<td>Reset the exercise file</td>
+</tr>
+</tbody>
+</table>
+<p>In the second tab, <code>python -m lab run &lt;exercise&gt;</code> runs your file the way <code>v</code> does, without the checks, and shows what your program prints. It needs the broker, so you use it after the next lesson.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Typing commands in the course tab.</strong> The course tab takes only keys. Type commands in the second tab.</li>
+<li><strong>Forgetting the venv.</strong> If <code>python -m lab</code> is not found, run the <code>cd</code> and <code>source</code> lines above.</li>
+<li><strong>Reading the two times as one.</strong> When something happened and when the server got it can be far apart.</li>
+</ul>
 <p>Press <code>n</code> to move on.</p>
 </body>
 </html>

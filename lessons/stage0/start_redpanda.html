@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Start Redpanda and meet the lab</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Start Redpanda and meet the lab</h1>
+<p><strong>Redpanda</strong> is one program that speaks the Kafka protocol. It runs in one Docker container, with no Java and no ZooKeeper. The Python code you write in this course also talks to Apache Kafka. The <code>rpk</code> command-line tool belongs to Redpanda.</p>
+<p>You use three tools: <code>docker compose</code>, <code>./rpk</code> and <code>python -m lab</code>. Run them in your second tab, in the course folder:</p>
+<pre><code class="language-bash">cd ~/learn_streaming
+source .venv/bin/activate
+</code></pre>
+<p><strong>Mac:</strong> start Docker Desktop or OrbStack first.</p>
+<p><strong>WSL:</strong> start Docker Desktop, and turn on the WSL integration for Ubuntu in its settings.</p>
+<h2>Start and stop the broker</h2>
+<pre><code class="language-bash">docker compose up -d --wait
+</code></pre>
+<p>The command returns when the broker is healthy. The first start also downloads the image: about 134 MB, 578 MB on disk. On an existing broker that was stopped, the output looks like this:</p>
+<pre><code> Container streaming-redpanda Starting
+ Container streaming-redpanda Started
+ Container streaming-redpanda Waiting
+ Container streaming-redpanda Healthy
+</code></pre>
+<p>Your screen may look a bit different. Look for <code>Healthy</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>docker compose up -d --wait</code></td>
+<td>Starts the broker</td>
+</tr>
+<tr>
+<td><code>docker compose stop</code></td>
+<td>Stops it and keeps the data</td>
+</tr>
+<tr>
+<td><code>docker compose down -v</code></td>
+<td>Deletes the container and its data</td>
+</tr>
+</tbody>
+</table>
+<h2>Talk to it with rpk</h2>
+<p><code>./rpk</code> is a two-line script in the course folder. It runs <code>rpk</code> inside the container.</p>
+<pre><code class="language-bash">./rpk cluster info
+</code></pre>
+<p>On a new broker:</p>
+<pre><code>CLUSTER
+=======
+redpanda.16e4ac8c-1310-4758-8272-87b8057f193d
+
+BROKERS
+=======
+ID    HOST      PORT
+0*    redpanda  9092
+</code></pre>
+<p>Your cluster id is different. <code>./rpk topic list</code> prints the topics. A new broker has none:</p>
+<pre><code>NAME  PARTITIONS  REPLICAS
+</code></pre>
+<h2>Two addresses</h2>
+<p><img alt="Your computer holds a terminal with Python and the container streaming-redpanda with rpk inside. Python connects to 127.0.0.1:19092. rpk uses redpanda:9092. Both reach the same broker." src="../../images/stage0/start_redpanda/two_addresses.png" /></p>
+<ul>
+<li>A program on your computer uses <code>127.0.0.1:19092</code>.</li>
+<li>A program inside a container uses <code>redpanda:9092</code>.</li>
+</ul>
+<p>A Kafka client connects in two steps. First it connects to the address you give it. Then the broker tells it which address to use from now on. That is called the <strong>advertised address</strong>. The course&rsquo;s broker advertises a different one on each side:</p>
+<pre><code class="language-python">from confluent_kafka.admin import AdminClient
+
+admin = AdminClient({&quot;bootstrap.servers&quot;: &quot;127.0.0.1:19092&quot;})
+print(admin.list_topics(timeout=10).brokers)
+</code></pre>
+<pre><code>{0: BrokerMetadata(0, 127.0.0.1:19092)}
+</code></pre>
+<p>From your computer the broker answers <code>127.0.0.1:19092</code>. Inside the container, <code>./rpk cluster info</code> shows <code>redpanda:9092</code>. When a broker advertises an address your program cannot reach, the first connection works and then everything hangs.</p>
+<p>Write <code>127.0.0.1</code>, not <code>localhost</code>. <code>localhost</code> can mean the IPv6 address, and the port is open only on IPv4.</p>
+<h2>A first look at topics</h2>
+<p>A <strong>topic</strong> is a named list of messages. Make one, send it two messages, and read them back:</p>
+<pre><code class="language-bash">./rpk topic create demo-hello
+printf &quot;one\ntwo\n&quot; | ./rpk topic produce demo-hello
+./rpk topic consume demo-hello -n 2
+</code></pre>
+<pre><code>TOPIC       STATUS
+demo-hello  OK
+Produced to partition 0 at offset 0 with timestamp 1797945404103.
+Produced to partition 0 at offset 1 with timestamp 1797945404103.
+{
+  &quot;topic&quot;: &quot;demo-hello&quot;,
+  &quot;value&quot;: &quot;one&quot;,
+  &quot;timestamp&quot;: 1797945404103,
+  &quot;partition&quot;: 0,
+  &quot;offset&quot;: 0
+}
+{
+  &quot;topic&quot;: &quot;demo-hello&quot;,
+  &quot;value&quot;: &quot;two&quot;,
+  &quot;timestamp&quot;: 1797945404103,
+  &quot;partition&quot;: 0,
+  &quot;offset&quot;: 1
+}
+</code></pre>
+<ul>
+<li><code>create</code> makes the topic.</li>
+<li><code>produce</code> sends each line of its input as one message. The <code>|</code> passes the output of <code>printf</code> to it.</li>
+<li><code>consume</code> reads the messages. <code>-n 2</code> stops after two. Without it, the command waits for more until you press <strong>Ctrl + C</strong>.</li>
+<li>The <strong>offset</strong> is the message&rsquo;s number in the topic. It starts at 0. Stage 1 explains partitions and offsets. Your timestamps are different.</li>
+</ul>
+<p>Delete the topic when you finish:</p>
+<pre><code class="language-bash">./rpk topic delete demo-hello
+</code></pre>
+<pre><code>TOPIC       STATUS
+demo-hello  OK
+</code></pre>
+<h2>The lab</h2>
+<p>Every exercise has its own topics and data. The lab manages them.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>python -m lab reset &lt;exercise&gt;</code></td>
+<td>Puts the exercise&rsquo;s topics, consumer groups and DuckDB file back to the start</td>
+</tr>
+<tr>
+<td><code>python -m lab run &lt;exercise&gt;</code></td>
+<td>Resets, then runs your file</td>
+</tr>
+<tr>
+<td><code>python -m lab again &lt;exercise&gt;</code></td>
+<td>Runs your file without a reset</td>
+</tr>
+</tbody>
+</table>
+<p>None of them changes your file. Pressing <code>v</code> also starts with a reset when the exercise uses the broker, so nothing you try by hand can break a check. A <strong>consumer group</strong> is a set of consumers that share the work. You meet it in Stage 5.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>The broker is not running.</strong> <code>v</code> says: <code>Redpanda is not answering on 127.0.0.1:19092. Start it: docker compose up -d --wait</code>.</li>
+<li><strong>Creating a topic twice.</strong> <code>./rpk topic create</code> says <code>TOPIC_ALREADY_EXISTS</code>. A script with <code>set -e</code> stops there. <code>python -m lab run</code> resets first, so use it instead of <code>again</code>.</li>
+<li><strong>A wrong topic name.</strong> The broker does not create topics by itself. <code>rpk topic produce</code> says <code>UNKNOWN_TOPIC_OR_PARTITION</code>.</li>
+<li><strong><code>./rpk: No such file or directory</code>.</strong> You are not in the course folder.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>
