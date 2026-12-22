@@ -70,6 +70,8 @@ No account and no cloud. After the image and the packages are downloaded, the co
 | `hints/stageN/<id>.md` | Three hints per exercise, from this file | to build |
 | `quiz/stageN.yaml`, `images/`, `GLOSSARY.md`, `LICENSE`, `build_lessons.py`, CI | See the `new-course` template of learn_engine | to build |
 
+CI: `tests/` needs the broker, so the workflow must run `docker compose up -d --wait` before pytest. Whether the shared workflow in the engine template does this was not checked.
+
 `uv.lock` is missing on purpose: it can only be made once `learn_engine` is on GitHub with the tag `v0.1.0`.
 
 ## The data
@@ -434,7 +436,7 @@ Solution, as a change to the scaffold:
 - Deletion works on whole segments (files), and never on the newest one, so a message can live longer than retention.ms. Offsets do not start again at 0: the log start offset moves up.
 - What it means for you: a consumer that is down for longer than the retention loses data. Retention is your time to fix a bug and read again.
 - cleanup.policy=compact keeps at least the newest message of each key. Good for "current state" topics, such as the latest price per listing. It needs keys. It runs in the background, so for a while you still see older values.
-- A message with an empty value (a tombstone) tells compaction to forget the key.
+- A message with a key and no value (null, `value=None` in Python) is a tombstone: it tells compaction to forget the key. An empty value, `b""`, is an ordinary message.
 - Change a setting on a live topic with `./rpk topic alter-config`. The number of partitions is not a setting (Stage 3).
 
 **Diagram:** One log drawn twice. Top, "delete": the oldest boxes crossed out, offsets 5, 6, 7 remain. Bottom, "compact": keys A B A C A, with the first two A boxes crossed out.
