@@ -36,7 +36,7 @@ retention.ms                          604800000      DEFAULT_CONFIG
 <p>Deletion is not exact. The broker stores a partition in files called <strong>segments</strong>. It deletes whole segments only, and never the one it is still writing to. So a message can live longer than <code>retention.ms</code>.</p>
 <p>Offsets do not start again at 0 after a delete. <code>LOG-START-OFFSET</code> moves up, and new messages keep counting from the high watermark.</p>
 <h2>What this means for you</h2>
-<p>A consumer that is down for longer than the retention loses data. The messages are gone before it reads them.</p>
+<p>A consumer that is down for longer than the retention can lose data. The broker may delete messages before the consumer reads them.</p>
 <p>So retention is your time limit to notice a bug, fix it and read the data again.</p>
 <h2>Compact: keep the newest per key</h2>
 <p><code>cleanup.policy=compact</code> keeps at least the newest message of each <strong>key</strong>, and removes older ones later. It fits &ldquo;current state&rdquo; topics, such as the latest price of each listing.</p>

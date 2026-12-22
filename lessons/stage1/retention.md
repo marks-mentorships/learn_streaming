@@ -37,7 +37,7 @@ Offsets do not start again at 0 after a delete. `LOG-START-OFFSET` moves up, and
 
 ## What this means for you
 
-A consumer that is down for longer than the retention loses data. The messages are gone before it reads them.
+A consumer that is down for longer than the retention can lose data. The broker may delete messages before the consumer reads them.
 
 So retention is your time limit to notice a bug, fix it and read the data again.
 
