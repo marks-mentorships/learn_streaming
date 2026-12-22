@@ -28,7 +28,7 @@ Stage 5 is all about groups. For now, one program is one group.
 consumer.subscribe(["demo-payments"])
 ```
 
-`subscribe()` takes a list of topics. It only records what you want. The consumer joins the group inside `poll()`, so the first calls often return nothing.
+`subscribe()` takes a list of topics. It only records what you want. The consumer joins the group inside `poll()`, so the first calls can return nothing.
 
 `consumer.poll(1.0)` waits up to 1 second and returns one of three things. Check them in this order:
 
@@ -163,11 +163,14 @@ One bad message must not stop the stream. Put it aside in a **dead letter queue*
 A producer takes headers as a list of name and value pairs:
 
 ```python
+from confluent_kafka import Producer
+
+producer = Producer({"bootstrap.servers": BOOTSTRAP})
 producer.produce("demo-payments.dlq", value=b"payment 1", headers=[("error", "not JSON")])
 producer.flush()
 ```
 
-After `./rpk topic create demo-payments.dlq` and a run with those two lines, `./rpk topic consume demo-payments.dlq -n 1` shows:
+After `./rpk topic create demo-payments.dlq` and running those lines (with `from lab import BOOTSTRAP` at the top), `./rpk topic consume demo-payments.dlq -n 1` shows:
 
 ```text
 {

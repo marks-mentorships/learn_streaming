@@ -5,11 +5,11 @@ const W1 = 140, H1 = 130, CUT = 1000;
 const row = (p, y, first) => {
   text('partition ' + p, 60, y + 80, 44, 'start');
   text('...', 340, y + 80, 56);
-  highlight(CUT + 8, y + 8, W1 - 16, H1 - 16);
   for (let i = -3; i < 4; i++) { rect(CUT + i * W1, y, W1, H1); text(String(first + i), CUT + (i + 0.5) * W1, y + 82, 46); }
   text('...', CUT + 4 * W1 + 80, y + 80, 56);
 };
 text('topic start-from-time', 60, 70, 48, 'start');
+highlight(CUT + 8, 238, W1 - 16, 554);
 row(0, 230, 118);
 row(1, 450, 117);
 row(2, 670, 117);

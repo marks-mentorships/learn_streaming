@@ -32,7 +32,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <h2>subscribe and poll</h2>
 <pre><code class="language-python">consumer.subscribe([&quot;demo-payments&quot;])
 </code></pre>
-<p><code>subscribe()</code> takes a list of topics. It only records what you want. The consumer joins the group inside <code>poll()</code>, so the first calls often return nothing.</p>
+<p><code>subscribe()</code> takes a list of topics. It only records what you want. The consumer joins the group inside <code>poll()</code>, so the first calls can return nothing.</p>
 <p><code>consumer.poll(1.0)</code> waits up to 1 second and returns one of three things. Check them in this order:</p>
 <table>
 <thead>
@@ -144,10 +144,13 @@ except ValueError as e:
 <li>the <strong>reason</strong>, in a header.</li>
 </ul>
 <p>A producer takes headers as a list of name and value pairs:</p>
-<pre><code class="language-python">producer.produce(&quot;demo-payments.dlq&quot;, value=b&quot;payment 1&quot;, headers=[(&quot;error&quot;, &quot;not JSON&quot;)])
+<pre><code class="language-python">from confluent_kafka import Producer
+
+producer = Producer({&quot;bootstrap.servers&quot;: BOOTSTRAP})
+producer.produce(&quot;demo-payments.dlq&quot;, value=b&quot;payment 1&quot;, headers=[(&quot;error&quot;, &quot;not JSON&quot;)])
 producer.flush()
 </code></pre>
-<p>After <code>./rpk topic create demo-payments.dlq</code> and a run with those two lines, <code>./rpk topic consume demo-payments.dlq -n 1</code> shows:</p>
+<p>After <code>./rpk topic create demo-payments.dlq</code> and running those lines (with <code>from lab import BOOTSTRAP</code> at the top), <code>./rpk topic consume demo-payments.dlq -n 1</code> shows:</p>
 <pre><code class="language-text">{
   &quot;topic&quot;: &quot;demo-payments.dlq&quot;,
   &quot;value&quot;: &quot;payment 1&quot;,
