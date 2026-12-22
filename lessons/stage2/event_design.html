@@ -51,17 +51,17 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p>A phone without network can send an event many minutes after it happened. Keep both times. Stage 8 needs them.</p>
 <h2>Make a bad event good</h2>
 <p>Tuan&rsquo;s first draft:</p>
-<pre><code class="language-json">{&quot;type&quot;: &quot;update&quot;, &quot;id&quot;: 44, &quot;time&quot;: &quot;3pm&quot;}
+<pre><code class="language-json">{&quot;type&quot;: &quot;update&quot;, &quot;id&quot;: 44, &quot;time&quot;: &quot;5pm&quot;}
 </code></pre>
 <ol>
 <li><strong>What happened?</strong> &ldquo;update&rdquo; says nothing. Use a fact: <code>"event_type": "booking_paid"</code>.</li>
-<li><strong>Which thing is 44?</strong> A user or a booking? Name it: <code>"booking_id": 1044</code>.</li>
-<li><strong>When is 3pm?</strong> Which day, which time zone? Use UTC: <code>"event_time": "2026-03-02T08:00:00Z"</code> (3pm in Hanoi, which is UTC+7).</li>
-<li><strong>Is this a repeat?</strong> Add <code>"event_id": "evt-demo-1"</code>.</li>
+<li><strong>Which thing is 44?</strong> A user or a booking? Tuan meant booking 1044. Name it: <code>"booking_id": 1044</code>.</li>
+<li><strong>When is 5pm?</strong> Which day, which time zone? Use UTC: <code>"event_time": "2026-03-02T10:09:19Z"</code> (17:09:19 in Hanoi, which is UTC+7).</li>
+<li><strong>Is this a repeat?</strong> Add <code>"event_id": "evt-0193"</code>.</li>
 <li><strong>What are the facts?</strong> Add the city and the amount.</li>
 </ol>
 <p>The result:</p>
-<pre><code class="language-json">{&quot;event_id&quot;: &quot;evt-demo-1&quot;, &quot;event_type&quot;: &quot;booking_paid&quot;, &quot;booking_id&quot;: 1044, &quot;city&quot;: &quot;Hue&quot;, &quot;amount&quot;: 800000, &quot;event_time&quot;: &quot;2026-03-02T08:00:00Z&quot;}
+<pre><code class="language-json">{&quot;event_id&quot;: &quot;evt-0193&quot;, &quot;event_type&quot;: &quot;booking_paid&quot;, &quot;booking_id&quot;: 1044, &quot;city&quot;: &quot;Hoi An&quot;, &quot;amount&quot;: 1400000, &quot;event_time&quot;: &quot;2026-03-02T10:09:19Z&quot;}
 </code></pre>
 <h2>The data contract</h2>
 <p>A <strong>data contract</strong> is the promise about what an event holds: which fields are required, their types and their allowed values.</p>
@@ -100,7 +100,7 @@ producer = Producer({&quot;bootstrap.servers&quot;: &quot;127.0.0.1:19092&quot;}
 producer.produce(&quot;demo-headers&quot;, value=b'{&quot;booking_id&quot;: 1105}', headers=[(&quot;trace_id&quot;, &quot;abc-1&quot;), (&quot;source&quot;, &quot;app&quot;)])
 producer.flush()
 </code></pre>
-<pre><code class="language-bash">uv run python demo_headers.py
+<pre><code class="language-bash">python demo_headers.py
 ./rpk topic consume demo-headers -o start -n 1
 </code></pre>
 <pre><code class="language-text">{

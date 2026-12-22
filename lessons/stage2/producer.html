@@ -45,7 +45,7 @@ for booking_id in (1105, 1106, 1107):
     producer.produce(&quot;demo-send&quot;, value=json.dumps({&quot;booking_id&quot;: booking_id}).encode())
 print(&quot;done&quot;)
 </code></pre>
-<pre><code class="language-bash">uv run python demo_send.py
+<pre><code class="language-bash">python demo_send.py
 </code></pre>
 <pre><code class="language-text">done
 %4|1797945604.066|TERMINATE|rdkafka#producer-1| [thrd:app]: Producer terminating with 3 messages (60 bytes) still in queue or transit: use flush() to wait for outstanding message delivery
@@ -61,7 +61,7 @@ print(&quot;done&quot;)
 <pre><code class="language-python">producer.flush()
 </code></pre>
 <p><code>flush()</code> waits until the queue is empty: every message is stored, or has failed. Run the program again, then read the topic:</p>
-<pre><code class="language-bash">uv run python demo_send.py
+<pre><code class="language-bash">python demo_send.py
 ./rpk topic consume demo-send -o :end
 </code></pre>
 <pre><code class="language-text">done
@@ -94,7 +94,7 @@ print(&quot;done&quot;)
 <li><code>err</code> is <code>None</code> when the message is stored. Otherwise it holds the error.</li>
 <li><code>msg</code> is the message. <code>msg.partition()</code> and <code>msg.offset()</code> say where it landed. <code>msg.key()</code> and <code>msg.value()</code> give back what you sent, as bytes.</li>
 </ul>
-<p>The result of that call is the <strong>delivery report</strong>. Change <code>demo_send.py</code> to this:</p>
+<p>What the callback receives for one message is its <strong>delivery report</strong>: stored at this partition and offset, or failed with this error. Change <code>demo_send.py</code> to this:</p>
 <pre><code class="language-python">import json
 from confluent_kafka import Producer
 
@@ -163,7 +163,7 @@ done
 </tr>
 </tbody>
 </table>
-<p>The queue has a limit too: 100,000 messages by default. When it is full, <code>produce()</code> raises <code>BufferError</code>. Call <code>producer.poll()</code> to make room, then try the same message again.</p>
+<p>The queue has a limit too: 100,000 messages by default. When it is full, <code>produce()</code> raises <code>BufferError</code>. Call <code>producer.poll(1)</code>, which waits up to one second and makes room, then try the same message again.</p>
 <p>Now clean up:</p>
 <pre><code class="language-bash">./rpk topic delete demo-send
 rm demo_send.py

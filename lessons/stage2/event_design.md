@@ -35,19 +35,19 @@ A phone without network can send an event many minutes after it happened. Keep b
 Tuan's first draft:
 
 ```json
-{"type": "update", "id": 44, "time": "3pm"}
+{"type": "update", "id": 44, "time": "5pm"}
 ```
 
 1. **What happened?** "update" says nothing. Use a fact: `"event_type": "booking_paid"`.
-2. **Which thing is 44?** A user or a booking? Name it: `"booking_id": 1044`.
-3. **When is 3pm?** Which day, which time zone? Use UTC: `"event_time": "2026-03-02T08:00:00Z"` (3pm in Hanoi, which is UTC+7).
-4. **Is this a repeat?** Add `"event_id": "evt-demo-1"`.
+2. **Which thing is 44?** A user or a booking? Tuan meant booking 1044. Name it: `"booking_id": 1044`.
+3. **When is 5pm?** Which day, which time zone? Use UTC: `"event_time": "2026-03-02T10:09:19Z"` (17:09:19 in Hanoi, which is UTC+7).
+4. **Is this a repeat?** Add `"event_id": "evt-0193"`.
 5. **What are the facts?** Add the city and the amount.
 
 The result:
 
 ```json
-{"event_id": "evt-demo-1", "event_type": "booking_paid", "booking_id": 1044, "city": "Hue", "amount": 800000, "event_time": "2026-03-02T08:00:00Z"}
+{"event_id": "evt-0193", "event_type": "booking_paid", "booking_id": 1044, "city": "Hoi An", "amount": 1400000, "event_time": "2026-03-02T10:09:19Z"}
 ```
 
 ## The data contract
@@ -110,7 +110,7 @@ producer.flush()
 ```
 
 ```bash
-uv run python demo_headers.py
+python demo_headers.py
 ./rpk topic consume demo-headers -o start -n 1
 ```
 

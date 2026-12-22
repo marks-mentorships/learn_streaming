@@ -55,7 +55,7 @@ print("done")
 ```
 
 ```bash
-uv run python demo_send.py
+python demo_send.py
 ```
 
 ```text
@@ -85,7 +85,7 @@ producer.flush()
 `flush()` waits until the queue is empty: every message is stored, or has failed. Run the program again, then read the topic:
 
 ```bash
-uv run python demo_send.py
+python demo_send.py
 ./rpk topic consume demo-send -o :end
 ```
 
@@ -123,7 +123,7 @@ Call `flush()` once, after your loop. Calling it after every message works, but 
 - `err` is `None` when the message is stored. Otherwise it holds the error.
 - `msg` is the message. `msg.partition()` and `msg.offset()` say where it landed. `msg.key()` and `msg.value()` give back what you sent, as bytes.
 
-The result of that call is the **delivery report**. Change `demo_send.py` to this:
+What the callback receives for one message is its **delivery report**: stored at this partition and offset, or failed with this error. Change `demo_send.py` to this:
 
 ```python
 import json
@@ -184,7 +184,7 @@ You add these to the dict you give to `Producer`. The defaults are those of this
 | `linger.ms` | `5` | How long a message waits for others, to fill a batch. |
 | `compression.type` | `none` | Compresses each batch. `lz4` and `zstd` are common. |
 
-The queue has a limit too: 100,000 messages by default. When it is full, `produce()` raises `BufferError`. Call `producer.poll()` to make room, then try the same message again.
+The queue has a limit too: 100,000 messages by default. When it is full, `produce()` raises `BufferError`. Call `producer.poll(1)`, which waits up to one second and makes room, then try the same message again.
 
 Now clean up:
 
