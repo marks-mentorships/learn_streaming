@@ -91,7 +91,7 @@ In the course tab, type a key and then press **Enter**. When a lesson says "pres
 | `n` | Next item |
 | `x` | Reset the exercise file |
 
-Each stage ends with a quiz. Type the letter of your answer, then **Enter**. **Enter** alone skips the question, and skipped questions are not in the score.
+Each stage ends with a quiz. Type the letter of your answer, then **Enter**. To skip a question, type `s`, then **Enter**. Skipped questions are not in the score. After an empty or mistyped answer, the question is asked again.
 
 In the second tab, `python -m lab run <exercise>` runs your file the way `v` does, without the checks, and shows what your program prints. It needs the broker, so you use it after the next lesson.
 

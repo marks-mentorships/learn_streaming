@@ -100,7 +100,7 @@ python -m lab run first_producer
 | `r` | Start over from the first item |
 | `q` | Quit |
 
-A quiz follows each stage. Type the letter of your answer, then **Enter**. **Enter** alone skips the question, and skipped questions are not in the score.
+A quiz follows each stage. Type the letter of your answer, then **Enter**. To skip a question, type `s`, then **Enter**. Skipped questions are not in the score. After an empty or mistyped answer, the question is asked again.
 
 | Command | What it does |
 | --- | --- |
