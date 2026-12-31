@@ -1,3 +1,7 @@
+@AGENTS.md
+
+Everything below is the authoring guide: it applies only when a maintainer asks you to change the course itself, not when you help a learner.
+
 # learn_streaming: authoring guide
 
 An interactive, rustlings-style CLI course (`streaming-learn`): streaming with the Kafka API, Redpanda, Python and DuckDB. It runs on **Mac** (zsh) and on **Windows through WSL** (Ubuntu, bash). Learners know the terminal, git, basic SQL, basic Python and `docker compose up`. Do not teach those again. Link to [learn_terminal](https://github.com/marks-mentorships/learn_terminal), learn_sql, learn_python or learn_docker when needed.
