@@ -10,6 +10,7 @@ build/
 progress.txt
 curriculum.html
 certificate.html
+tutor-state.md
 
 # DuckDB files written by exercises
 /data/
